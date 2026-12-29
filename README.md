@@ -10,6 +10,7 @@ Games included:
 - **Trivia+** - Trivia with streaks: 3 correct answers in a row earn bonus points.
 - **Guess Word** - guess the hidden word; gifts reveal letters.
 - **Chess** - find the mate in 1 and type the chess move in chat.
+- **Shell Game** - 3D cup-shuffle: watch the prize, follow the shuffle, then type 1, 2 or 3 in chat.
 - **Boss** - Gift Boss Battle: gifts damage the boss, likes charge the hype bar.
 
 ---
@@ -114,6 +115,7 @@ automatically when you go live again. You can switch games live from the overlay
 
 # pick a starting game / round count / round mode
 .venv\Scripts\python.exe bridge.py --user @your_username --game chess --rounds 20 --mode speed
+.venv\Scripts\python.exe bridge.py --user @your_username --game shellgame
 
 # demo - simulated viewers/gifts/likes, no live needed
 .venv\Scripts\python.exe bridge.py --demo
@@ -122,7 +124,7 @@ automatically when you go live again. You can switch games live from the overlay
 Options:
 
 - `--user @your_username` - TikTok account to watch (default from `TIKTOK_USER`, else `@your_username`)
-- `--game trivia|triviaplus|guessword|chess|boss` - starting game (default `trivia`)
+- `--game trivia|triviaplus|guessword|chess|shellgame|boss` - starting game (default `trivia`)
 - `--rounds N` - rounds per match for the chat games (default `20`)
 - `--mode speed|timed` - `speed` = first correct answer ends the round; `timed` = round runs to 0
 - `--http-port 8000` - overlay HTTP port
@@ -192,6 +194,22 @@ Options: `--user`, `--game`, `--rounds`, `--mode`, `--demo`, `--seconds N`.
 - After checkmate the winning position is held on screen for 8 seconds before the next puzzle.
 - Gifts reveal which piece to move (hints); `!notation` shows a notation cheat sheet.
 
+### Shell Game (`shellgame`)
+- A 3D game-show stage with three metallic cups and a glowing prize gem.
+- Round flow: **reveal** (the prize cup lifts for 2s) -> **shuffle** (10 swaps, 0.45s each) ->
+  **guessing** (10s) -> **result** (4s) -> next round.
+- Viewers type `1`, `2`, `3` (or `left` / `middle` / `right`, `a` / `b` / `c`) in chat to pick a
+  cup. One guess per viewer per round.
+- Scoring: 100 base points + speed bonus (up to +20, linear over the 10s window) + like bonus
+  (+1 per 5 likes sent during the round, max +10).
+- Gifts make the prize gem flash briefly as a hint for everyone (and count on TOP GIFTERS);
+  likes count on TOP LIKERS.
+- The 3D view is `overlay/shell_game.html` (Three.js 0.170, procedural geometry only, no
+  external images/models). Inside the main overlay it runs as an embedded view; it can also run
+  standalone:
+  - `http://localhost:8000/shell_game.html?ws=8765` - follows the bridge's Shell Game state
+  - `http://localhost:8000/shell_game.html?demo=1&bg=dark` - standalone demo loop (no bridge)
+
 ### Boss (`boss`)
 - Gifts deal damage: `damage = diamonds x combo x level` (x2 during FEVER).
 - Likes fill the hype bar; a full bar triggers FEVER (x2 damage for 30s).
@@ -225,7 +243,8 @@ Host-only commands (only from the `--user` account):
 | `!mode <speed\|timed>` | change round mode (Trivia / Chess) |
 | `!rounds <N>` | change rounds per match |
 | `!hint` (Guess Word) | reveal a letter |
-| `!skip` | skip the current word / puzzle |
+| `!skip` | skip the current word / puzzle / round (Shell Game jumps to the reveal) |
+| `!new` (Shell Game) | start a new round |
 | `!solution` (Chess) | reveal the mating move |
 
 Gifts in Guess Word / Chess reveal hints (letter / piece to move) and are also tracked on the
@@ -242,6 +261,7 @@ the scoreboard / notation menu without restarting the bridge. Each item has a to
 - **Trivia+** - trivia with streaks, 3 in a row earns bonus points.
 - **Guess Word** - guess the hidden word; each gift reveals a letter.
 - **Chess** - find the mate in 1; type the move in chat (e.g. `Nf6#`).
+- **Shell Game** - watch the prize under the cups, follow the shuffle, then type 1, 2 or 3 in chat.
 - **Boss** - Gift Boss Battle: gifts damage the boss, likes add power.
 - **🏆 Scoreboard** - show or hide the Top Guessers board.
 - **📖 Notation** - show or hide the chess notation cheat sheet.
@@ -256,6 +276,8 @@ the scoreboard / notation menu without restarting the bridge. Each item has a to
 | `games_extra.py` | Trivia, Trivia+, Guess Word, Chess game classes |
 | `bridge.py` | HTTP + WebSocket bridge that serves the overlay and switches games |
 | `overlay/index.html` | OBS browser-source overlay (HTML/CSS/JS, no build step) |
+| `overlay/shell_game.html` | 3D Three.js Shell Game view (standalone or embedded in the overlay) |
+| `tests/test_shell_game.py` | Shell Game unit tests (`.venv/Scripts/python.exe tests/test_shell_game.py`) |
 | `requirements.txt` | Python dependencies |
 
 ---

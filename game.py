@@ -36,7 +36,7 @@ POWER_PER_DIAMOND = 0.02   # ...each worth +2% gift damage
 POWER_CAP = 1.0           # up to +100%
 RECENT_LIKE_SECONDS = 60  # "recent likes" window shown next to each liker
 CHUNK_WINDOW = 3.0        # likes closer than this form one answer chunk (trivia)
-GAMES = ("trivia", "triviaplus", "guessword", "chess", "boss")
+GAMES = ("trivia", "triviaplus", "guessword", "chess", "shellgame", "boss")
 DEFAULT_ROUNDS = 20
 
 from games_extra import GuessWord, TriviaGame, TriviaPlus, make_game, set_host  # noqa: E402

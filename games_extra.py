@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 import random
+import re
 import time
 from collections import Counter, deque
 
@@ -44,6 +45,17 @@ ROUND_SECONDS = 30       # each round lasts this long; everyone can guess during
 DEFAULT_ROUNDS = 20
 MODES = ("speed", "timed")
 DEFAULT_MODE = "speed"    # speed: first correct answer ends the round; timed: round runs to 0, all can guess
+
+# Shell game timing / scoring
+SHELL_REVEAL_SECONDS = 2.0
+SHELL_SWAP_SECONDS = 0.45
+SHELL_SWAPS = 10
+SHELL_GUESS_SECONDS = 10.0
+SHELL_RESULT_SECONDS = 4.0
+SHELL_BASE_POINTS = 100
+SHELL_SPEED_MAX = 20
+SHELL_POS_WORDS = {"1": 0, "2": 1, "3": 2, "left": 0, "middle": 1, "center": 1, "right": 2,
+                    "a": 0, "b": 1, "c": 2}
 
 WORDS = ["apple", "brain", "candy", "dragon", "eagle", "flash", "glimmer",
          "harvest", "ivory", "jewel", "kiosk", "lantern", "melon", "notch",
@@ -800,11 +812,327 @@ class ChessGame:
                      border_style="cyan")
 
 
+
+
+class ShellGame:
+    """3-cup shell game: watch the prize, follow the shuffle, then pick cup 1, 2 or 3 in chat.
+
+    Phases: reveal (2s) -> shuffle (10 swaps x 0.45s) -> guessing (10s) -> result (4s) -> next round.
+    Correct guesses score SHELL_BASE_POINTS + a speed bonus (up to +20) + a like bonus (+1 per
+    5 round likes, max +10). Gifts make the prize glint briefly for everyone (hint).
+    """
+
+    game_key = "shellgame"
+    title = "SHELL GAME"
+
+    def __init__(self, rounds: int = DEFAULT_ROUNDS, mode: str = DEFAULT_MODE) -> None:
+        self.rounds_total = max(1, int(rounds or DEFAULT_ROUNDS))
+        self.mode = mode if mode in MODES else DEFAULT_MODE
+        self.status = "connecting..."
+        self.viewers = 0
+        self.events: list[dict] = []
+        self.log: deque[str] = deque(maxlen=7)
+        self.recent: deque[dict] = deque(maxlen=10)
+        self.scores: Counter[str] = Counter()
+        self.streaks: Counter[str] = Counter()
+        self.gifters: Counter[str] = Counter()
+        self.likers: Counter[str] = Counter()
+        self.liker_recent: deque[tuple[float, str, int]] = deque(maxlen=800)
+        self.round_likes: Counter[str] = Counter()
+        self.match = 1
+        self.round = 0
+        self.leader: str | None = None
+        self.show_scores = True
+        self.phase = "idle"
+        self.phase_started = time.time()
+        self.phase_ends = self.phase_started
+        self.prize_cup = 0
+        self.cup_at = [0, 1, 2]
+        self.swap_seq: list[list[int]] = []
+        self.swap_index = 0
+        self.guessed: dict[str, int] = {}
+        self.last_result: dict | None = None
+        self.last_points: dict[str, int] = {}
+        self.message = "Get ready..."
+        self.hint_until = 0.0
+        self._new_round()
+
+    # -- rounds ----------------------------------------------------------
+    @staticmethod
+    def _make_swaps() -> list[list[int]]:
+        seq: list[list[int]] = []
+        prev: tuple[int, int] | None = None
+        for _ in range(SHELL_SWAPS):
+            a, b = random.sample(range(3), 2)
+            key = tuple(sorted((a, b)))
+            if key == prev:
+                pairs = [(x, y) for x in range(3) for y in range(x + 1, 3) if (x, y) != prev]
+                a, b = random.choice(pairs)
+                key = tuple(sorted((a, b)))
+            prev = key
+            seq.append([a, b])
+        return seq
+
+    def _new_round(self) -> None:
+        self.round += 1
+        self.prize_cup = random.randrange(3)
+        self.cup_at = [0, 1, 2]
+        self.swap_seq = self._make_swaps()
+        self.swap_index = 0
+        self.guessed = {}
+        self.last_points = {}
+        self.round_likes.clear()
+        self.last_result = None
+        self.phase = "reveal"
+        self.phase_started = time.time()
+        self.phase_ends = self.phase_started + SHELL_REVEAL_SECONDS
+        self.message = "Watch the prize under the cup..."
+        self.add_log(f"round {self.round}: prize hidden - watch closely!")
+
+    def _start_shuffle(self) -> None:
+        self.phase = "shuffle"
+        self.phase_started = time.time()
+        self.phase_ends = self.phase_started + len(self.swap_seq) * SHELL_SWAP_SECONDS
+        self.message = "Shuffling - follow the prize!"
+
+    def _start_guessing(self) -> None:
+        self.phase = "guessing"
+        self.phase_started = time.time()
+        self.phase_ends = self.phase_started + SHELL_GUESS_SECONDS
+        self.message = "Where is the prize? Type 1, 2 or 3 in chat!"
+
+    def _finish_round(self) -> None:
+        now = time.time()
+        prize_pos = self.cup_at.index(self.prize_cup)
+        winners = [u for u, pos in self.guessed.items() if pos == prize_pos]
+        self.phase = "result"
+        self.phase_started = now
+        self.phase_ends = now + SHELL_RESULT_SECONDS
+        if winners:
+            names = ", ".join(winners[:3])
+            pts = self.last_points.get(winners[0], 0)
+            self.message = f"Cup {prize_pos + 1} had the prize! Winners: {names}"
+            result = {"user": winners[0], "guessed": prize_pos, "prize_pos": prize_pos,
+                      "winner": True, "points": pts}
+        elif self.guessed:
+            u0, p0 = next(iter(self.guessed.items()))
+            self.message = f"{u0} guessed cup {p0 + 1} - wrong! The prize was under cup {prize_pos + 1}"
+            result = {"user": u0, "guessed": p0, "prize_pos": prize_pos,
+                      "winner": False, "points": 0}
+        else:
+            self.message = f"Nobody guessed - the prize was under cup {prize_pos + 1}!"
+            result = {"user": None, "guessed": None, "prize_pos": prize_pos,
+                      "winner": False, "points": 0}
+        self.last_result = result
+        self.events.append({"type": "shell_reveal", "prize_pos": prize_pos,
+                             "winners": winners[:3], "answer": prize_pos + 1})
+        self.add_log(self.message)
+
+    def _next_round(self) -> None:
+        if self.round >= self.rounds_total:
+            top = self.scores.most_common(10)
+            wu, ws = (top[0][0], top[0][1]) if top else (None, 0)
+            self.events.append({"type": "match_end", "winner": wu, "score": ws, "top": top})
+            self.add_log(f"match {self.match} over! winner: {wu or 'nobody'} ({ws})")
+            self.match += 1
+            self.round = 0
+            self.scores.clear()
+            self.streaks.clear()
+            self.recent.clear()
+            self.leader = None
+        self._new_round()
+
+    # -- events ----------------------------------------------------------
+    def on_like(self, user: str, count: int = 1) -> None:
+        n = max(1, int(count))
+        self.likers[user] += n
+        self.round_likes[user] += n
+        self.liker_recent.append((time.time(), user, n))
+
+    def on_gift(self, user: str, name: str, diamonds: int, repeat: int = 1) -> None:
+        self.gifters[user] += max(1, int(diamonds)) * max(1, int(repeat))
+        self.hint_until = time.time() + 1.6
+        self.events.append({"type": "shell_hint", "user": user})
+
+    def set_viewers(self, n: int) -> None:
+        self.viewers = max(0, int(n))
+
+    def add_log(self, s: str) -> None:
+        self.log.appendleft(s)
+
+    @staticmethod
+    def _parse_cup(text: str) -> int | None:
+        t = text.strip().lower().strip("!?.,")
+        if t in SHELL_POS_WORDS:
+            return SHELL_POS_WORDS[t]
+        m = re.match(r"^(?:cup\s*)?([1-3])$", t)
+        if m:
+            return int(m.group(1)) - 1
+        return None
+
+    def tick(self) -> None:
+        now = time.time()
+        if self.phase == "reveal":
+            if now >= self.phase_ends:
+                self._start_shuffle()
+        elif self.phase == "shuffle":
+            target = min(len(self.swap_seq), int((now - self.phase_started) / SHELL_SWAP_SECONDS))
+            while self.swap_index < target:
+                a, b = self.swap_seq[self.swap_index]
+                self.cup_at[a], self.cup_at[b] = self.cup_at[b], self.cup_at[a]
+                self.swap_index += 1
+            if self.swap_index >= len(self.swap_seq):
+                self._start_guessing()
+        elif self.phase == "guessing":
+            if now >= self.phase_ends:
+                self._finish_round()
+        elif self.phase == "result":
+            if now >= self.phase_ends:
+                self._next_round()
+
+    def on_chat(self, user: str, text: str) -> str | None:
+        t = (text or "").strip().lower()
+        if not t:
+            return None
+        if t.startswith("!"):
+            return self._command(user, t)
+        pos = self._parse_cup(t)
+        if pos is None:
+            return None
+        if self.phase != "guessing":
+            return None
+        if user in self.guessed:
+            return f"{user} already guessed cup {self.guessed[user] + 1} this round"
+        self.guessed[user] = pos
+        prize_pos = self.cup_at.index(self.prize_cup)
+        ok = (pos == prize_pos)
+        bonus = min(BONUS_CAP, self.round_likes.get(user, 0) // LIKES_PER_BONUS) if ok else 0
+        speed = 0
+        pts = 0
+        if ok:
+            seconds_left = max(0.0, self.phase_ends - time.time())
+            speed = int(round(SHELL_SPEED_MAX * seconds_left / SHELL_GUESS_SECONDS))
+            pts = SHELL_BASE_POINTS + speed + bonus
+            self.scores[user] += pts
+            self.streaks[user] += 1
+            self.last_points[user] = pts
+            _lead_event(self)
+            self.events.append({"type": "shell_correct", "user": user, "pos": pos + 1,
+                                 "points": pts, "speed": speed})
+            self.add_log(f"{user} picked cup {pos + 1} - CORRECT! +{pts} (speed +{speed})")
+        else:
+            self.streaks[user] = 0
+            self.add_log(f"{user} picked cup {pos + 1} - wrong")
+        self.recent.appendleft({"user": user, "text": str(pos + 1), "ok": ok,
+                                 "points": pts, "speed": speed})
+        return None
+
+    def _command(self, user: str, t: str) -> str | None:
+        if t == "!top":
+            if not self.scores:
+                return "no scores yet"
+            u, n = self.scores.most_common(1)[0]
+            return f"top: {u} ({n})"
+        if t == "!q":
+            return f"round {self.round}/{self.rounds_total}: {self.phase} - type 1, 2 or 3 in chat"
+        if t == "!likes":
+            lk = self.round_likes.get(user, 0)
+            return f"your round likes: {lk} (+{min(BONUS_CAP, lk // LIKES_PER_BONUS)} bonus points)"
+        if t.startswith("!scoreboard"):
+            self.show_scores = not self.show_scores
+            return f"scoreboard {'on' if self.show_scores else 'off'}"
+        if t.startswith("!rounds"):
+            parts = t.split()
+            if len(parts) > 1 and parts[1].isdigit():
+                if user.strip().lower().lstrip("@") != HOST_ID:
+                    return "only the host can change the rounds count"
+                self.rounds_total = max(1, int(parts[1]))
+                return f"rounds per match set to {self.rounds_total}"
+            return f"rounds per match: {self.rounds_total}"
+        if t == "!skip":
+            if user.strip().lower().lstrip("@") != HOST_ID:
+                return "only the host can skip"
+            if self.phase != "result":
+                self._finish_round()
+                return "skipped to the reveal"
+            return "already showing the result"
+        if t == "!new":
+            if user.strip().lower().lstrip("@") != HOST_ID:
+                return "only the host can start a new round"
+            self._next_round()
+            return "new round started"
+        return None
+
+    # -- output ----------------------------------------------------------
+    def snapshot(self) -> dict:
+        now = time.time()
+        prize_pos = self.cup_at.index(self.prize_cup)
+        cutoff = now - 60
+        while self.liker_recent and self.liker_recent[0][0] < cutoff:
+            self.liker_recent.popleft()
+        rl: Counter[str] = Counter()
+        for _, u, n in self.liker_recent:
+            rl[u] += n
+        result = self.last_result or {}
+        return {"type": "state", "game": self.game_key, "title": self.title,
+                "round": self.round, "rounds_total": self.rounds_total, "match": self.match,
+                "mode": self.mode, "phase": self.phase,
+                "phase_left": round(max(0.0, self.phase_ends - now), 2),
+                "time_left": (max(0, int(self.phase_ends - now) + 1)
+                               if self.phase == "guessing" else 0),
+                "prize_cup": self.prize_cup, "prize_pos": prize_pos,
+                "cup_at": list(self.cup_at), "swap_seq": self.swap_seq,
+                "swap_index": self.swap_index, "swap_total": len(self.swap_seq),
+                "swap_interval": SHELL_SWAP_SECONDS,
+                "guessed_pos": result.get("guessed"),
+                "winner": result.get("winner"),
+                "last_result": self.last_result,
+                "hint": now < self.hint_until,
+                "message": self.message,
+                "scores": self.scores.most_common(10),
+                "recent": list(self.recent),
+                "leader": self.leader,
+                "show_scores": self.show_scores,
+                "likers": [[u, tot, rl.get(u, 0)] for u, tot in self.likers.most_common(10)],
+                "gifters": self.gifters.most_common(10),
+                "viewers": self.viewers, "status": self.status}
+
+    def render(self) -> Panel:
+        head = Text(f"ROUND {self.round}/{self.rounds_total}  -  {self.title}  -  {self.phase.upper()}"
+                     f"  ({max(0, int(self.phase_ends - time.time()) + 1)}s)", style="bold yellow")
+        hint = Text("type 1, 2 or 3 in chat during the guess window - gifts flash the prize cup", style="dim")
+        meta = Text(f"match {self.match}   viewers: {self.viewers}   {self.message}", style="dim")
+        board = Table(title="top guessers", box=None, padding=(0, 1))
+        board.add_column("viewer", style="cyan")
+        board.add_column("points", justify="right")
+        for u, n in self.scores.most_common(10):
+            board.add_row(u, str(n))
+        recents = Table(title="recent guesses", box=None, padding=(0, 1))
+        recents.add_column("viewer", style="magenta")
+        recents.add_column("said", justify="right")
+        recents.add_column("ok", justify="right")
+        for r in self.recent:
+            recents.add_row(r["user"], str(r["text"]), ("+%d" % r["points"]) if r["ok"] else "x")
+        likers = Table(title="top likers (recent likes)", box=None, padding=(0, 1))
+        likers.add_column("viewer", style="cyan")
+        likers.add_column("total", justify="right")
+        for u, tot in self.likers.most_common(10):
+            likers.add_row(u, str(tot))
+        logbox = Table.grid()
+        for line in self.log:
+            logbox.add_row(Text.from_markup(line))
+        return Panel(Group(head, hint, meta, board, recents, likers, logbox),
+                     title=f"{self.title}  {HOST_ID}",
+                     subtitle="watch the prize, follow the shuffle, then type 1 / 2 / 3 in chat",
+                     border_style="yellow")
+
+
 GAME_FACTORIES = {
     "trivia": TriviaGame,
     "triviaplus": TriviaPlus,
     "guessword": GuessWord,
     "chess": ChessGame,
+    "shellgame": ShellGame,
 }
 
 

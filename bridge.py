@@ -187,6 +187,10 @@ async def ws_handler(ws) -> None:
                 move = str(msg.get("uci") or msg.get("san") or "").strip()
                 if move:
                     ACTIVE.on_chat(games_extra.HOST_ID, move)
+            elif msg.get("cmd") == "guess":
+                pos = msg.get("pos")
+                if isinstance(pos, int) and 0 <= pos <= 2:
+                    ACTIVE.on_chat(games_extra.HOST_ID, str(pos + 1))
             elif msg.get("cmd") in ("scoreboard", "notation"):
                 ACTIVE.on_chat(games_extra.HOST_ID, "!" + msg["cmd"])
     except websockets.ConnectionClosed:
@@ -218,6 +222,15 @@ async def demo_forever(seconds: float) -> None:
         await asyncio.sleep(random.uniform(0.2, 0.8))
         ACTIVE.set_viewers(random.randint(120, 480))
         u = random.choice(DEMO_USERS)
+        if hasattr(ACTIVE, "prize_cup"):
+            if random.random() < 0.55:
+                ACTIVE.on_chat(u, str(random.randint(1, 3)))
+            elif random.random() < 0.7:
+                ACTIVE.on_like(u, random.randint(1, 8))
+            else:
+                name, d = random.choice(DEMO_GIFTS)
+                ACTIVE.on_gift(u, name, d, random.choice([1, 1, 3]))
+            continue
         if hasattr(ACTIVE, "answer") or hasattr(ACTIVE, "masked"):
             if random.random() < 0.4:
                 ACTIVE.on_like(u, random.randint(1, 8))

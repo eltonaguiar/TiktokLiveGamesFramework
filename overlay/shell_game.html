@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shell Game - Find the Prize</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent;
+                font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #fff; }
+  body.dark { background: radial-gradient(ellipse at 50% 35%, #1a1030 0%, #0b0e14 55%, #05060a 100%); }
+  body.green { background: #00ff00; }
+  #wrap { position: absolute; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #hud { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column;
+         justify-content: space-between; padding: 2.2vh 2.2vw; }
+
+  #topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  #round { padding: 4px 16px; border-radius: 999px; background: #000a; border: 1px solid #ffffff33;
+           font-weight: 800; font-size: clamp(12px, 1.8vh, 22px); letter-spacing: 2px; color: #fde047;
+           text-shadow: 0 1px 6px #000; white-space: nowrap; }
+  #phase { padding: 4px 16px; border-radius: 999px; background: #000a; border: 1px solid #ffffff33;
+           font-weight: 900; font-size: clamp(12px, 1.9vh, 24px); letter-spacing: 2px; color: #22d3ee;
+           text-shadow: 0 1px 6px #000; white-space: nowrap; }
+  #phase.win { color: #4ade80; }
+  #phase.lose { color: #fb7185; }
+  #phase.hot { color: #f472b6; }
+
+  #center { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: -2vh; }
+  #banner { font-size: clamp(22px, 5.2vh, 68px); font-weight: 900; letter-spacing: 2px; text-align: center;
+            text-shadow: 0 0 26px #f59e0b, 0 3px 14px #000; color: #fff;
+            transition: opacity .25s; }
+  #banner.pop { animation: pop .45s cubic-bezier(.2,1.4,.3,1); }
+  @keyframes pop { 0% { transform: scale(.75); opacity: .4; } 100% { transform: scale(1); opacity: 1; } }
+  #sub { font-size: clamp(13px, 2.1vh, 26px); color: #fde68a; text-shadow: 0 1px 5px #000;
+         font-weight: 700; text-align: center; }
+
+  #timerwrap { width: min(620px, 82%); height: clamp(8px, 1.2vh, 16px); border-radius: 999px;
+               background: #000a; border: 1px solid #ffffff33; overflow: hidden; opacity: 0; transition: opacity .2s; }
+  #timerwrap.on { opacity: 1; }
+  #timer { height: 100%; width: 100%; background: linear-gradient(90deg, #f472b6, #fde047, #22d3ee);
+           border-radius: 999px; transition: width .2s linear; }
+
+  #bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #controls { display: flex; gap: 10px; pointer-events: auto; }
+  #controls button { background: #000b; color: #fde047; border: 2px solid #fde04788; border-radius: 14px;
+                      padding: 8px 22px; font-size: clamp(16px, 2.6vh, 30px); font-weight: 900;
+                      cursor: pointer; text-shadow: 0 1px 4px #000; }
+  #controls button:hover { background: #fde047; color: #111; }
+  #msg { font-size: clamp(12px, 1.8vh, 20px); color: #cbd5e1; text-shadow: 0 1px 4px #000; text-align: center;
+         min-height: 1.2em; }
+  body.emb #controls { display: none; }
+  body.emb #msg { display: none; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="wrap"></div>
+<div id="hud">
+  <div id="topline">
+    <div id="round">ROUND 1 / 20</div>
+    <div id="phase">WATCH THE PRIZE</div>
+  </div>
+  <div id="center">
+    <div id="banner">SHELL GAME</div>
+    <div id="sub">Type 1, 2 or 3 in chat</div>
+    <div id="timerwrap"><div id="timer"></div></div>
+  </div>
+  <div id="bottom">
+    <div id="controls">
+      <button data-pos="0">1</button>
+      <button data-pos="1">2</button>
+      <button data-pos="2">3</button>
+    </div>
+    <div id="msg">loading…</div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const params = new URLSearchParams(location.search);
+const EMBED = params.get('embed') === '1';
+if (EMBED) document.body.classList.add('emb');
+const inOBS = !!window.obsstudio;
+const bg = params.get('bg');
+if (bg === 'dark' || (bg !== 'green' && bg !== '0' && !inOBS && !EMBED)) document.body.classList.add('dark');
+if (bg === 'green') document.body.classList.add('green');
+const FAST = params.get('fast') === '1';
+const SPEED = FAST ? 2 : 1;
+
+const $ = (id) => document.getElementById(id);
+const POS_X = [-2.6, 0, 2.6];
+const CUP_RADIUS = 0.78;
+const CUP_HEIGHT = 1.25;
+const TABLE_Y = 0.0;
+
+// ---------------------------------------------------------------- scene
+const wrap = $('wrap');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+} catch (err) {
+  $('msg').textContent = 'WebGL is not available in this browser.';
+  throw err;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x07070d, 0.028);
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+camera.position.set(0, 4.1, 8.2);
+camera.lookAt(0, 0.9, 0);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.85, 0.55, 0.18);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// lights
+scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x120818, 0.55));
+const key = new THREE.DirectionalLight(0xffe2b0, 2.2);
+key.position.set(3.5, 8, 5);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -7; key.shadow.camera.right = 7;
+key.shadow.camera.top = 7; key.shadow.camera.bottom = -7;
+key.shadow.bias = -0.0005;
+scene.add(key);
+const magenta = new THREE.PointLight(0xff2bd6, 38, 16, 2);
+magenta.position.set(-5, 3.2, -2.5);
+scene.add(magenta);
+const cyan = new THREE.PointLight(0x22d3ee, 34, 16, 2);
+cyan.position.set(5, 2.6, -2.0);
+scene.add(cyan);
+const topSpot = new THREE.SpotLight(0xfff1c1, 220, 22, 0.62, 0.55, 1.6);
+topSpot.position.set(0, 9, 1.5);
+topSpot.target.position.set(0, 0.5, 0);
+topSpot.castShadow = true;
+topSpot.shadow.mapSize.set(1024, 1024);
+scene.add(topSpot); scene.add(topSpot.target);
+
+// stage / table
+const tableMat = new THREE.MeshStandardMaterial({ color: 0x120b22, roughness: 0.35, metalness: 0.55 });
+const table = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.7, 0.42, 64), tableMat);
+table.position.y = -0.21;
+table.receiveShadow = true;
+scene.add(table);
+
+const rim = new THREE.Mesh(
+  new THREE.TorusGeometry(4.4, 0.055, 16, 128),
+  new THREE.MeshStandardMaterial({ color: 0xf6c453, metalness: 1, roughness: 0.2, emissive: 0x6b4200, emissiveIntensity: 0.7 })
+);
+rim.rotation.x = Math.PI / 2;
+rim.position.y = 0.01;
+scene.add(rim);
+
+const rim2 = new THREE.Mesh(
+  new THREE.TorusGeometry(4.72, 0.03, 12, 128),
+  new THREE.MeshStandardMaterial({ color: 0x22d3ee, metalness: 1, roughness: 0.2, emissive: 0x0e7490, emissiveIntensity: 1.4 })
+);
+rim2.rotation.x = Math.PI / 2;
+rim2.position.y = -0.12;
+scene.add(rim2);
+
+// glowing back ring for depth
+const backRing = new THREE.Mesh(
+  new THREE.TorusGeometry(5.6, 0.06, 12, 160),
+  new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.55 })
+);
+backRing.position.set(0, 2.6, -6.5);
+scene.add(backRing);
+
+// subtle floor grid / glow disc
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(9, 64),
+  new THREE.MeshStandardMaterial({ color: 0x0a0714, roughness: 0.9, metalness: 0.1 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.43;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// ---------------------------------------------------------------- cups
+function makeCup(accent) {
+  const g = new THREE.Group();
+  const gold = new THREE.MeshPhysicalMaterial({
+    color: 0xf6c453, metalness: 1.0, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.15,
+    emissive: 0x3b2400, emissiveIntensity: 0.35
+  });
+  const profile = [
+    [0.86, 0.0], [0.86, 0.12], [0.80, 0.35], [0.72, 0.85], [0.68, 1.15], [0.74, 1.25], [0.70, 1.27]
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 64), gold);
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+
+  const band = new THREE.Mesh(
+    new THREE.TorusGeometry(0.795, 0.045, 12, 64),
+    new THREE.MeshStandardMaterial({ color: accent, metalness: 0.9, roughness: 0.18, emissive: accent, emissiveIntensity: 0.75 })
+  );
+  band.rotation.x = Math.PI / 2;
+  band.position.y = 0.38;
+  g.add(band);
+
+  const knob = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 24, 16),
+    new THREE.MeshStandardMaterial({ color: accent, metalness: 1, roughness: 0.12, emissive: accent, emissiveIntensity: 0.9 })
+  );
+  knob.position.y = 1.34;
+  g.add(knob);
+
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 0.94, 0.08, 48),
+    new THREE.MeshStandardMaterial({ color: 0x1b102e, metalness: 0.6, roughness: 0.3 })
+  );
+  base.position.y = -0.04;
+  base.receiveShadow = true;
+  g.add(base);
+  return g;
+}
+
+const accents = [0x22d3ee, 0xf472b6, 0x4ade80];
+const cups = [];
+for (let i = 0; i < 3; i++) {
+  const group = makeCup(accents[i]);
+  group.position.set(POS_X[i], TABLE_Y, 0);
+  scene.add(group);
+  cups.push({ group, cupId: i, posIndex: i, fromX: POS_X[i], toX: POS_X[i], animStart: 0, animDur: 0.4, lift: 0, targetLift: 0, arc: 0 });
+}
+
+// ---------------------------------------------------------------- gem prize
+const gemGroup = new THREE.Group();
+const gemMat = new THREE.MeshStandardMaterial({
+  color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 2.6, metalness: 0.5, roughness: 0.12,
+  transparent: true, opacity: 0.95
+});
+const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), gemMat);
+gem.castShadow = true;
+gemGroup.add(gem);
+const gemLight = new THREE.PointLight(0x67e8f9, 14, 5, 2);
+gemGroup.add(gemLight);
+gemGroup.position.set(0, 0.3, 0);
+gemGroup.visible = false;
+scene.add(gemGroup);
+
+// soft glow sprite behind the gem
+function makeGlowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.25, 'rgba(103,232,249,0.75)');
+  g.addColorStop(1, 'rgba(103,232,249,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: makeGlowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.85
+}));
+glowSprite.scale.set(2.4, 2.4, 1);
+gemGroup.add(glowSprite);
+
+// ---------------------------------------------------------------- floating dust
+const DUST = 180;
+const dustGeo = new THREE.BufferGeometry();
+const dustPos = new Float32Array(DUST * 3);
+const dustSeed = [];
+for (let i = 0; i < DUST; i++) {
+  const x = (Math.random() - 0.5) * 11;
+  const y = Math.random() * 5.5 - 0.2;
+  const z = (Math.random() - 0.5) * 7 - 1;
+  dustPos[i * 3] = x; dustPos[i * 3 + 1] = y; dustPos[i * 3 + 2] = z;
+  dustSeed.push({ x, y, z, sp: 0.15 + Math.random() * 0.5, ph: Math.random() * Math.PI * 2, amp: 0.1 + Math.random() * 0.25 });
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dustMat = new THREE.PointsMaterial({
+  color: 0xffd88a, size: 0.07, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false
+});
+const dust = new THREE.Points(dustGeo, dustMat);
+scene.add(dust);
+
+// ---------------------------------------------------------------- confetti
+const CONFETTI = 240;
+const confGeo = new THREE.BufferGeometry();
+const confPos = new Float32Array(CONFETTI * 3);
+const confVel = [];
+const confCol = new Float32Array(CONFETTI * 3);
+const palette = [[1.0, 0.36, 0.72], [1.0, 0.86, 0.28], [0.13, 0.83, 0.93], [0.29, 0.87, 0.5], [1, 1, 1]];
+for (let i = 0; i < CONFETTI; i++) {
+  confPos[i * 3] = 0; confPos[i * 3 + 1] = -100; confPos[i * 3 + 2] = 0;
+  const c = palette[i % palette.length];
+  confCol[i * 3] = c[0]; confCol[i * 3 + 1] = c[1]; confCol[i * 3 + 2] = c[2];
+  confVel.push({ vx: 0, vy: 0, vz: 0, active: false, life: 0 });
+}
+confGeo.setAttribute('position', new THREE.BufferAttribute(confPos, 3));
+confGeo.setAttribute('color', new THREE.BufferAttribute(confCol, 3));
+const confetti = new THREE.Points(confGeo, new THREE.PointsMaterial({
+  size: 0.14, vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+scene.add(confetti);
+
+function burstConfetti(x) {
+  for (let i = 0; i < CONFETTI; i++) {
+    confPos[i * 3] = x + (Math.random() - 0.5) * 0.6;
+    confPos[i * 3 + 1] = 0.6 + Math.random() * 0.4;
+    confPos[i * 3 + 2] = (Math.random() - 0.5) * 0.8;
+    const a = Math.random() * Math.PI * 2;
+    const sp = 1.2 + Math.random() * 3.8;
+    confVel[i] = { vx: Math.cos(a) * sp * 0.55, vy: 2.2 + Math.random() * 4.6, vz: Math.sin(a) * sp * 0.35, active: true, life: 1.6 + Math.random() * 1.2 };
+  }
+  confGeo.attributes.position.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------- state
+let current = null;
+let stateStart = performance.now();
+let lastPhase = '';
+let lastPrizePos = null;
+let winPulse = 0;
+
+const DEFAULT_STATE = {
+  phase: 'idle', round: 1, rounds_total: 20, prize_cup: 0, prize_pos: 0, cup_at: [0, 1, 2],
+  swap_seq: [], swap_index: 0, swap_total: 0, swap_interval: 0.45, time_left: 0,
+  guessed_pos: null, winner: null, last_result: null, hint: false, message: ''
+};
+
+function cupPosition(state, cupId) {
+  const at = state.cup_at || [0, 1, 2];
+  const p = at.indexOf(cupId);
+  return p < 0 ? cupId : p;
+}
+
+function applyState(raw) {
+  if (!raw) return;
+  const prev = current;
+  const state = Object.assign({}, DEFAULT_STATE, raw);
+  current = state;
+  window.__shellGameState = state;
+  try { window.dispatchEvent(new CustomEvent('shellgame:state', { detail: state })); } catch (e) {}
+
+  const now = performance.now();
+  stateStart = now;
+
+  // update cup targets
+  for (const cup of cups) {
+    const newPos = cupPosition(state, cup.cupId);
+    const newX = POS_X[newPos];
+    if (newPos !== cup.posIndex) {
+      const dist = Math.abs(newX - cup.group.position.x);
+      cup.fromX = cup.group.position.x;
+      cup.toX = newX;
+      cup.animStart = now;
+      cup.animDur = Math.max(0.18, (state.swap_interval || 0.45) * 1000 * 0.92 / SPEED);
+      cup.arc = dist > 0.5 ? 0.85 : 0;
+      cup.posIndex = newPos;
+    } else if (cup.animStart === 0 || now - cup.animStart > cup.animDur) {
+      cup.toX = newX;
+    }
+  }
+
+  // lift targets
+  for (const cup of cups) cup.targetLift = 0;
+  const prizePos = state.cup_at ? state.cup_at.indexOf(state.prize_cup) : 0;
+  const phase = state.phase;
+  let guessedPos = null;
+  if (phase === 'result' && state.last_result) {
+    guessedPos = state.last_result.guessed;
+  } else if (phase === 'result' && state.guessed_pos !== undefined) {
+    guessedPos = state.guessed_pos;
+  }
+  if (phase === 'reveal') {
+    const c = cups.find(c => c.cupId === state.prize_cup);
+    if (c) c.targetLift = 1.55;
+  } else if (phase === 'result') {
+    const won = state.last_result ? state.last_result.winner : state.winner;
+    const pc = cups.find(c => c.cupId === state.prize_cup);
+    if (won && pc) pc.targetLift = 1.75;
+    else {
+      if (guessedPos !== null) {
+        const gc = cups.find(c => c.posIndex === guessedPos);
+        if (gc) gc.targetLift = 1.35;
+      }
+      if (pc) pc.targetLift = 1.6;
+    }
+  }
+
+  // gem visibility
+  const showGem = phase === 'reveal' || phase === 'result' || state.hint;
+  const gemPos = phase === 'reveal' ? prizePos
+    : (phase === 'result' && state.last_result && !state.last_result.winner && state.last_result.guessed !== null)
+      ? state.last_result.guessed
+      : prizePos;
+  gemGroup.visible = showGem;
+
+  // HUD
+  updateHud(state);
+
+  // confetti on win
+  if (phase === 'result' && state.last_result && state.last_result.winner && lastPrizePos !== prizePos) {
+    burstConfetti(POS_X[prizePos]);
+  }
+  if (phase !== 'result') lastPrizePos = null;
+  else lastPrizePos = prizePos;
+  if (phase !== lastPhase) {
+    lastPhase = phase;
+    const b = $('banner');
+    b.classList.remove('pop');
+    void b.offsetWidth;
+    b.classList.add('pop');
+  }
+}
+
+function phaseLabel(s) {
+  if (s.phase === 'reveal') return 'WATCH THE PRIZE';
+  if (s.phase === 'shuffle') return 'SHUFFLING…';
+  if (s.phase === 'guessing') return 'WHERE IS IT?';
+  if (s.phase === 'result') {
+    const won = s.last_result ? s.last_result.winner : s.winner;
+    return won ? 'YOU FOUND IT!' : 'NOT THIS ONE';
+  }
+  return 'SHELL GAME';
+}
+
+function updateHud(s) {
+  $('round').textContent = `ROUND ${s.round || 1} / ${s.rounds_total || 20}`;
+  const pl = $('phase');
+  pl.textContent = phaseLabel(s);
+  pl.className = s.phase === 'result'
+    ? ((s.last_result && s.last_result.winner) ? 'win' : 'lose')
+    : (s.phase === 'guessing' ? 'hot' : '');
+
+  const banner = $('banner');
+  const sub = $('sub');
+  const timerwrap = $('timerwrap');
+  const timer = $('timer');
+
+  if (s.phase === 'guessing') {
+    banner.textContent = 'TYPE 1 · 2 · or 3 IN CHAT';
+    sub.textContent = 'Pick the cup hiding the prize!';
+    timerwrap.classList.add('on');
+    const total = 10;
+    timer.style.width = Math.max(0, Math.min(100, 100 * (s.time_left || 0) / total)) + '%';
+  } else if (s.phase === 'result') {
+    const lr = s.last_result || {};
+    const ans = (s.prize_pos !== undefined ? s.prize_pos : 0) + 1;
+    banner.textContent = lr.winner ? `CUP ${ans} WINS!` : `IT WAS CUP ${ans}`;
+    sub.textContent = lr.winner
+      ? `${lr.user || 'Someone'} found it! +${lr.points || 0} pts`
+      : 'Better luck next round!';
+    timerwrap.classList.remove('on');
+    timer.style.width = '0%';
+  } else if (s.phase === 'shuffle') {
+    banner.textContent = 'FOLLOW THE PRIZE';
+    sub.textContent = 'Keep your eyes on it…';
+    timerwrap.classList.remove('on');
+  } else if (s.phase === 'reveal') {
+    banner.textContent = 'WATCH THE PRIZE';
+    sub.textContent = 'The prize is under one of these cups…';
+    timerwrap.classList.remove('on');
+  } else {
+    banner.textContent = 'SHELL GAME';
+    sub.textContent = 'Type 1, 2 or 3 in chat';
+    timerwrap.classList.remove('on');
+  }
+  $('msg').textContent = s.message || '';
+}
+
+// ---------------------------------------------------------------- render loop
+let last = performance.now();
+let confettiActive = false;
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const t = now / 1000;
+
+  // cups
+  for (const cup of cups) {
+    let x;
+    let arc = 0;
+    if (now - cup.animStart < cup.animDur && cup.animStart > 0) {
+      const k = (now - cup.animStart) / cup.animDur;
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      x = cup.fromX + (cup.toX - cup.fromX) * e;
+      arc = Math.sin(Math.PI * k) * cup.arc;
+    } else {
+      x = cup.toX;
+    }
+    cup.group.position.x = x;
+    cup.lift += (cup.targetLift - cup.lift) * Math.min(1, dt * 10);
+    cup.group.position.y = TABLE_Y + Math.max(0, cup.lift) + arc;
+    // gentle tilt while lifted
+    cup.group.rotation.z = Math.sin(t * 1.7 + cup.cupId) * 0.015 * (0.3 + cup.lift);
+    cup.group.rotation.y = Math.sin(t * 0.8 + cup.cupId * 1.3) * 0.04;
+  }
+
+  // gem
+  if (gemGroup.visible && current) {
+    const prizePos = current.cup_at ? current.cup_at.indexOf(current.prize_cup) : 0;
+    let gx = POS_X[prizePos];
+    if (current.phase === 'result' && current.last_result && !current.last_result.winner && current.last_result.guessed !== null) {
+      // first the empty guessed cup lifts; the gem stays under the prize cup
+      gx = POS_X[prizePos];
+    }
+    gemGroup.position.x += (gx - gemGroup.position.x) * Math.min(1, dt * 8);
+    gemGroup.position.y = 0.42 + Math.sin(t * 3.2) * 0.08 + (current.phase === 'result' ? 0.75 : 0.25);
+    gem.rotation.y = t * 1.8;
+    gem.rotation.x = Math.sin(t * 1.2) * 0.25;
+    const pulse = 1 + Math.sin(t * 4.5) * 0.08;
+    gem.scale.set(pulse, pulse, pulse);
+    gemLight.intensity = 12 + Math.sin(t * 5) * 4;
+  } else {
+    gemGroup.position.y = 0.2;
+  }
+
+  // dust drift
+  for (let i = 0; i < DUST; i++) {
+    const s = dustSeed[i];
+    dustPos[i * 3] = s.x + Math.sin(t * s.sp + s.ph) * s.amp;
+    dustPos[i * 3 + 1] = s.y + ((t * s.sp * 0.25 + s.ph) % 1.6) - 0.8;
+    dustPos[i * 3 + 2] = s.z + Math.cos(t * s.sp * 0.7 + s.ph) * s.amp;
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+
+  // confetti physics
+  let any = false;
+  for (let i = 0; i < CONFETTI; i++) {
+    const v = confVel[i];
+    if (!v.active) continue;
+    any = true;
+    v.life -= dt;
+    if (v.life <= 0) { v.active = false; confPos[i * 3 + 1] = -100; continue; }
+    v.vy -= 6.5 * dt;
+    v.vx *= (1 - 0.8 * dt); v.vz *= (1 - 0.8 * dt);
+    confPos[i * 3] += v.vx * dt;
+    confPos[i * 3 + 1] = Math.max(-0.45, confPos[i * 3 + 1] + v.vy * dt);
+    confPos[i * 3 + 2] += v.vz * dt;
+  }
+  if (any) confGeo.attributes.position.needsUpdate = true;
+
+  // camera: slow cinematic sway + gentle zoom on guess/result
+  const zoom = current && current.phase === 'result' ? 7.6 : (current && current.phase === 'guessing' ? 7.9 : 8.2);
+  camera.position.x = Math.sin(t * 0.22) * 0.55;
+  camera.position.y = 4.1 + Math.sin(t * 0.31) * 0.12;
+  camera.position.z += (zoom - camera.position.z) * Math.min(1, dt * 1.5);
+  camera.lookAt(0, 0.85, 0);
+
+  // background ring pulse
+  backRing.rotation.z = t * 0.25;
+  backRing.material.opacity = 0.45 + Math.sin(t * 1.4) * 0.15;
+
+  composer.render();
+}
+
+function resize() {
+  const w = wrap.clientWidth || window.innerWidth;
+  const h = wrap.clientHeight || window.innerHeight;
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = w / h < 0.85 ? 46 : 38;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+applyState(DEFAULT_STATE);
+requestAnimationFrame(animate);
+
+// ---------------------------------------------------------------- controls / demo
+function guess(pos) {
+  if (current && current.phase === 'guessing') {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ cmd: 'guess', pos }));
+    if (demoMode) demoGuess(pos);
+  }
+}
+document.querySelectorAll('#controls button').forEach((b) => {
+  b.addEventListener('click', () => guess(parseInt(b.dataset.pos, 10)));
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === '1' || e.key === '2' || e.key === '3') guess(parseInt(e.key, 10) - 1);
+});
+
+window.ShellGame = {
+  applyState,
+  getState: () => current,
+  guess,
+  startDemo: () => startDemo()
+};
+
+// ---------------------------------------------------------------- mode: embed / websocket / demo
+let ws = null;
+const demoMode = params.get('demo') === '1' || location.protocol === 'file:';
+let demoState = null;
+let demoGuessPos = null;
+
+function startDemo() {
+  demoState = Object.assign({}, DEFAULT_STATE, { phase: 'idle', round: 1, rounds_total: 20 });
+  applyState(demoState);
+  demoNext('reveal');
+}
+
+function demoNext(phase) {
+  const s = demoState;
+  if (phase === 'reveal') {
+    demoGuessPos = null;
+    s.prize_cup = Math.floor(Math.random() * 3);
+    s.cup_at = [0, 1, 2];
+    s.phase = 'reveal';
+    s.prize_pos = s.prize_cup;
+    s.swap_seq = []; s.swap_index = 0; s.swap_total = 0;
+    s.last_result = null;
+    s.message = 'Watch the prize!';
+    applyState(s);
+    setTimeout(() => demoNext('shuffle'), 1900 / SPEED);
+  } else if (phase === 'shuffle') {
+    const seq = [];
+    let prev = '';
+    for (let i = 0; i < 10; i++) {
+      let a, b, key;
+      do { a = Math.floor(Math.random() * 3); b = Math.floor(Math.random() * 3); key = [a, b].sort().join('-'); } while (a === b || key === prev);
+      prev = key; seq.push([a, b]);
+    }
+    s.phase = 'shuffle';
+    s.swap_seq = seq; s.swap_index = 0; s.swap_total = seq.length;
+    s.message = 'Shuffling…';
+    applyState(s);
+    let i = 0;
+    const step = () => {
+      if (i >= seq.length) { demoNext('guessing'); return; }
+      const [a, b] = seq[i];
+      const t = s.cup_at[a]; s.cup_at[a] = s.cup_at[b]; s.cup_at[b] = t;
+      s.swap_index = i + 1;
+      applyState(s);
+      i++;
+      setTimeout(step, 450 / SPEED);
+    };
+    setTimeout(step, 450 / SPEED);
+  } else if (phase === 'guessing') {
+    s.phase = 'guessing';
+    s.time_left = 10;
+    s.message = 'Type 1, 2 or 3 in chat!';
+    applyState(s);
+    const guessAt = 1800 + Math.random() * 4200;
+    setTimeout(() => { if (!demoGuessPos) demoGuess(Math.floor(Math.random() * 3)); }, guessAt / SPEED);
+    const tick = () => {
+      if (s.phase !== 'guessing') return;
+      s.time_left = Math.max(0, 10 - (performance.now() - guessStart) / 1000 / SPEED);
+      if (s.time_left <= 0) { demoNext('result'); return; }
+      applyState(s);
+      setTimeout(tick, 200);
+    };
+    var guessStart = performance.now();
+    tick();
+  } else if (phase === 'result') {
+    const prizePos = s.cup_at.indexOf(s.prize_cup);
+    const guessed = demoGuessPos;
+    const winner = guessed !== null && guessed === prizePos;
+    s.phase = 'result';
+    s.last_result = { user: 'demo_viewer', guessed, prize_pos: prizePos, winner, points: winner ? 110 : 0 };
+    s.prize_pos = prizePos;
+    s.message = winner ? 'demo_viewer found it!' : 'Not this one!';
+    applyState(s);
+    setTimeout(() => {
+      s.round = s.round >= s.rounds_total ? 1 : s.round + 1;
+      demoNext('reveal');
+    }, 4200 / SPEED);
+  }
+}
+
+function demoGuess(pos) {
+  demoGuessPos = pos;
+}
+
+function connectWs() {
+  const port = params.get('ws') || 8765;
+  ws = new WebSocket(`ws://${location.hostname}:${port}`);
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch (e) { return; }
+    if (msg.type === 'state' && msg.game === 'shellgame') applyState(msg);
+    else if (msg.type === 'state') {
+      $('banner').textContent = 'SHELL GAME PAUSED';
+      $('sub').textContent = `Current game is "${msg.game}" - switch to Shell Game in the overlay`;
+    }
+  };
+  ws.onclose = () => { setTimeout(connectWs, 2000); };
+  ws.onerror = () => { try { ws.close(); } catch (e) {} };
+}
+
+if (EMBED) {
+  window.addEventListener('message', (ev) => {
+    const d = ev.data;
+    if (d && d.type === 'shellstate' && d.state) applyState(d.state);
+  });
+  $('msg').textContent = '';
+} else if (demoMode) {
+  startDemo();
+} else {
+  connectWs();
+}
+</script>
+</body>
+</html>

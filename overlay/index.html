@@ -40,6 +40,10 @@
   #tboard, #cboard_scores, #trecent, #crecent { font-size:clamp(13px, 2vh, 22px); max-width:680px; margin:0 auto; }
   .sec { margin-top:1.4vh; color:#f9a8d4; font-size:clamp(11px, 1.5vh, 16px); letter-spacing:2px; font-weight:700; }
 
+  /* 3D shell game iframe (center column) */
+  #shell { width:100%; height:min(74vh, 1040px); min-height:320px; }
+  #shellframe { width:100%; height:100%; border:0; border-radius:18px; background:transparent; display:block; }
+
   /* chess board scales with the viewport */
   #cboardwrap { position:relative; width:max-content; margin:0 auto 10px; }
   #cboard { display:grid; grid-template-columns:repeat(8, var(--sq)); grid-template-rows:repeat(8, var(--sq));
@@ -97,6 +101,7 @@
              gap:10px; padding:10px; }
     #note { grid-column:auto; white-space:normal; font-size:11px; }
     #boss { order:1; width:100%; }
+    #shell { height:58vh; min-height:300px; }
     #right { order:2; overflow:visible; width:100%; }
     #left { order:3; overflow:visible; width:100%; }
     #toasts { grid-column:auto; align-items:stretch; }
@@ -193,6 +198,9 @@
       <div id="cmsg">find the mate in 1 - type the move in chat (e.g. e4, Nf3, Qxf1, O-O)</div>
       <div id="notation" style="display:none"></div>
     </div>
+    <div id="shell" style="display:none">
+      <iframe id="shellframe" src="shell_game.html?embed=1&bg=0" title="Shell Game"></iframe>
+    </div>
   </div>
   <div id="left">
     <div id="scorepanel">
@@ -213,6 +221,7 @@
         <div class="gamerow"><button data-game="triviaplus" title="Trivia with streaks - 3 in a row earns bonus points.">Trivia+</button><span class="tip">Trivia with streaks - 3 in a row earns bonus points.</span></div>
         <div class="gamerow"><button data-game="guessword" title="Guess the hidden word - each gift reveals a letter.">Guess Word</button><span class="tip">Guess the hidden word - each gift reveals a letter.</span></div>
         <div class="gamerow"><button data-game="chess" title="Find the mate in 1 - type the move in chat (e.g. Nf6#).">Chess</button><span class="tip">Find the mate in 1 - type the move in chat (e.g. Nf6#).</span></div>
+        <div class="gamerow"><button data-game="shellgame" title="Shell Game - watch the prize, follow the shuffle, then type 1, 2 or 3 in chat.">Shell Game</button><span class="tip">Shell Game - watch the prize, follow the shuffle, then type 1, 2 or 3 in chat.</span></div>
         <div class="gamerow"><button data-game="boss" title="Gift Boss Battle - gifts damage the boss, likes add power.">Boss</button><span class="tip">Gift Boss Battle - gifts damage the boss, likes add power.</span></div>
         <div class="gamerow"><button data-cmd="scoreboard" title="Show or hide the Top Guessers board.">🏆 Scoreboard</button><span class="tip">Show or hide the Top Guessers board.</span></div>
         <div class="gamerow"><button data-cmd="notation" title="Show or hide the chess notation cheat sheet.">📖 Notation</button><span class="tip">Show or hide the chess notation cheat sheet.</span></div>
@@ -246,6 +255,7 @@
   if (params.get('switcher') === '0') document.body.classList.add('noswitch');
   let sock = null;
   let chessSel = null;
+  let pendingShell = null;
 
   const el = { hp:$('hp'), hptext:$('hptext'), boss:$('boss'), bossname:$('bossname'),
                bossemoji:$('bossemoji'), level:$('level'), viewers:$('viewers'), roses:$('roses'),
@@ -272,11 +282,18 @@
 
   function renderState(s) {
     const isChess = s.game === 'chess';
+    const isShell = s.game === 'shellgame';
     const isChatGame = s.game === 'trivia' || s.game === 'triviaplus' || s.game === 'guessword';
-    const isBoss = !isChess && !isChatGame;
+    const isBoss = !isChess && !isChatGame && !isShell;
     $('bossview').style.display = isBoss ? '' : 'none';
     $('trivia').style.display = isChatGame ? '' : 'none';
     $('chess').style.display = isChess ? '' : 'none';
+    $('shell').style.display = isShell ? '' : 'none';
+    if (isShell) {
+      pendingShell = s;
+      const f = $('shellframe');
+      if (f && f.contentWindow) f.contentWindow.postMessage({type: 'shellstate', state: s}, '*');
+    }
     $('bosspanels').style.display = '';
     $('scorepanel').style.display = (isBoss || s.show_scores === false) ? 'none' : '';
     $('recentpanel').style.display = isBoss ? 'none' : '';
@@ -348,7 +365,7 @@
       el.thint.textContent = s.game === 'guessword'
         ? 'type the word in chat - gifts reveal a letter'
         : 'type the answer in chat - faster answer ⚡ + likes before your guess = more points';
-    } else {
+    } else if (isBoss) {
       const pct = Math.max(0, Math.min(100, 100 * s.hp / s.max));
       el.hp.style.width = pct + '%';
       el.hptext.textContent = `${Math.max(0, s.hp)} / ${s.max}`;
@@ -417,6 +434,14 @@
       flash('CORRECT! ✔');
     } else if (e.type === 'chess_hint') {
       toast(`💡 hint: the piece to move is <b>${esc(e.piece)}</b>`);
+    } else if (e.type === 'shell_correct') {
+      toast(`🎉 <b>${esc(e.user)}</b> found the prize! +${e.points} pts`);
+    } else if (e.type === 'shell_reveal') {
+      toast(e.winners && e.winners.length
+        ? `🏆 Cup ${e.answer} had the prize - <b>${esc(e.winners[0])}</b> got it!`
+        : `The prize was under cup <b>${e.answer}</b>`);
+    } else if (e.type === 'shell_hint') {
+      toast(`💡 <b>${esc(e.user)}</b> flashed the prize cup`);
     } else if (e.type === 'trivia_correct') {
       flash('CORRECT! ✔');
     } else if (e.type === 'word_correct') {
@@ -518,6 +543,9 @@
     chessSel = null;
     document.querySelectorAll('#cboard .csq').forEach((x) => x.classList.remove('sel'));
     if (sock && sock.readyState === 1) sock.send(JSON.stringify({cmd: 'move', uci: uci}));
+  });
+  $('shellframe').addEventListener('load', () => {
+    if (pendingShell) $('shellframe').contentWindow.postMessage({type: 'shellstate', state: pendingShell}, '*');
   });
   connect();
 </script>
