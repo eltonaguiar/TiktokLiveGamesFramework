@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gift Boss Battle overlay</title>
+<style>
+  :root { --cyan:#22d3ee; --pink:#f472b6; --bar:#ef4444;
+          --sq: clamp(36px, min(7.6vh, 6.2vw), 84px); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; background:transparent; overflow:hidden;
+              font-family:"Segoe UI",system-ui,sans-serif; color:#fff; }
+  body.dark { background:#0b0e14; }
+  body.green { background:#00ff00; }
+
+  /* full-screen 3-column layout: left stats | center game | right toasts */
+  #stage { position:fixed; inset:0; pointer-events:none; display:grid;
+           grid-template-columns:minmax(190px, 21vw) 1fr minmax(230px, 23vw);
+           grid-template-rows:auto 1fr auto;
+           gap:1.2vh 1.6vw; padding:1.4vh 1.8vw; }
+
+  #note { grid-column:1 / -1; justify-self:center; align-self:start;
+          padding:4px 16px; border-radius:999px; background:#7f1d1dcc; border:1px solid #fca5a544;
+          color:#fecaca; font-weight:700; font-size:clamp(12px, 1.7vh, 17px); letter-spacing:.5px; white-space:nowrap; }
+
+  /* center game area */
+  #boss { grid-column:2; grid-row:2; align-self:center; justify-self:center; width:100%; text-align:center; }
+  #fight { display:flex; justify-content:center; align-items:flex-end; gap:18px;
+           font-size:clamp(56px, 12vh, 140px); line-height:1; filter:drop-shadow(0 4px 14px #000); }
+  #bossname { font-size:clamp(24px, 4vh, 48px); font-weight:800; letter-spacing:1px;
+              text-shadow:0 2px 10px #000; color:#fde047; }
+
+  #tq { font-size:clamp(44px, 9vh, 120px); font-weight:900; color:#fde047;
+        text-shadow:0 2px 12px #000; margin-bottom:6px; }
+  #tround { font-size:clamp(14px, 2.2vh, 24px); font-weight:800; letter-spacing:2px; color:#f9a8d4;
+            text-shadow:0 1px 4px #000; margin-bottom:6px; }
+  #thint { font-size:clamp(13px, 2vh, 22px); color:#cbd5e1; text-shadow:0 1px 3px #000; margin-bottom:8px; }
+  .topt { font-size:clamp(18px, 3.4vh, 36px); margin:6px 0; text-shadow:0 1px 4px #000; }
+  .topt b { color:#4ade80; margin-right:12px; }
+  .topt em { color:#94a3b8; font-style:normal; font-size:65%; margin-left:10px; }
+  #tboard, #cboard_scores, #trecent, #crecent { font-size:clamp(13px, 2vh, 22px); max-width:680px; margin:0 auto; }
+  .sec { margin-top:1.4vh; color:#f9a8d4; font-size:clamp(11px, 1.5vh, 16px); letter-spacing:2px; font-weight:700; }
+
+  /* chess board scales with the viewport */
+  #cboardwrap { position:relative; width:max-content; margin:0 auto 10px; }
+  #cboard { display:grid; grid-template-columns:repeat(8, var(--sq)); grid-template-rows:repeat(8, var(--sq));
+            margin:0; border:2px solid #ffffff44; border-radius:8px; overflow:hidden; width:max-content;
+            pointer-events:auto; cursor:pointer; }
+  #carrow { position:absolute; left:2px; top:2px; width:calc(var(--sq) * 8); height:calc(var(--sq) * 8);
+            pointer-events:none; overflow:visible; }
+  .csq { position:relative; display:grid; place-items:center; font-size:calc(var(--sq) * 0.72); line-height:1; }
+  .csq.l { background:#f0d9b5; }
+  .csq.d { background:#b58863; }
+  .csq .cr { position:absolute; top:2px; left:4px; font-size:clamp(11px, 1.5vh, 16px); font-weight:800;
+              pointer-events:none; }
+  .csq .cf { position:absolute; bottom:2px; right:4px; font-size:clamp(11px, 1.5vh, 16px); font-weight:800;
+              pointer-events:none; }
+  .csq.l .cr, .csq.l .cf { color:#5b4636; }
+  .csq.d .cr, .csq.d .cf { color:#f3e0c2; }
+  .csq.sel { box-shadow: inset 0 0 0 4px #22d3ee; }
+  .csq.w { color:#fff; text-shadow:0 0 1px #000, 0 0 2px #000, 1px 1px 2px #000, -1px -1px 2px #000; }
+  .csq.b { color:#111; text-shadow:0 0 1px #ffffff55; }
+  #cround { font-size:clamp(14px, 2.2vh, 24px); font-weight:800; letter-spacing:2px; color:#93c5fd;
+            text-shadow:0 1px 4px #000; margin-bottom:8px; }
+  #cmsg { font-size:clamp(14px, 2.3vh, 26px); color:#cbd5e1; text-shadow:0 1px 3px #000; margin-bottom:8px; }
+  #cmsg.solved { color:#4ade80; font-weight:700; }
+
+  .diamond { position:absolute; top:-60px; font-size:44px; animation:fall 1.5s ease-in forwards;
+             filter:drop-shadow(0 0 10px #67e8f9); }
+  @keyframes fall { to { transform:translateY(75vh) rotate(20deg); opacity:0; } }
+
+  #hpwrap { position:relative; height:clamp(24px, 3.4vh, 44px); margin-top:8px; border-radius:15px; background:#000a;
+            border:2px solid #ffffff33; overflow:hidden; box-shadow:0 4px 18px #000a; }
+  #hp { position:absolute; inset:0; width:100%; border-radius:13px;
+        background:linear-gradient(90deg,#7f1d1d,#ef4444,#f87171);
+        transition:width .45s cubic-bezier(.2,.8,.2,1); }
+  #hptext { position:absolute; inset:0; display:grid; place-items:center; font-weight:700;
+            font-size:clamp(13px, 1.9vh, 22px); text-shadow:0 1px 3px #000; }
+  #boss.hit { animation:shake .25s; }
+  @keyframes shake { 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  #level, #viewers, #roses, #power { display:inline-block; margin-top:10px; margin-left:6px;
+          padding:2px 14px; border-radius:999px; background:#000a; border:1px solid #ffffff44;
+          font-weight:700; font-size:clamp(12px, 1.9vh, 22px); }
+  #level { margin-left:0; color:#fde047; }
+  #viewers { color:#a5f3fc; }
+  #roses { color:#fda4af; }
+  #power { color:#fde68a; }
+
+  /* left + right columns */
+  #left { grid-column:1; grid-row:2; display:flex; flex-direction:column; min-width:0; overflow:hidden; }
+  #right { grid-column:3; grid-row:2; display:flex; flex-direction:column; gap:8px; justify-content:flex-end;
+           min-width:0; overflow:hidden; }
+
+  /* phones / narrow windows: stack everything in one scrollable column */
+  @media (max-width: 760px) {
+    html, body { height:auto; min-height:100%; overflow-y:auto; }
+    #stage { position:static; inset:auto; min-height:100vh; display:flex; flex-direction:column;
+             gap:10px; padding:10px; }
+    #note { grid-column:auto; white-space:normal; font-size:11px; }
+    #boss { order:1; width:100%; }
+    #right { order:2; overflow:visible; width:100%; }
+    #left { order:3; overflow:visible; width:100%; }
+    #toasts { grid-column:auto; align-items:stretch; }
+    #scorepanel, #bosspanels, #recentpanel { width:100%; }
+    #hypewrap { margin-top:6px; }
+    #switcher { position:static; }
+    #status { position:static; text-align:right; }
+    #flash { position:fixed; }
+    :root { --sq: clamp(30px, 11vw, 60px); }
+  }
+
+  /* hype */
+  #hypewrap { margin-top:auto; padding-top:10px; }
+  #hypelabel { font-size:clamp(11px, 1.5vh, 16px); font-weight:700; letter-spacing:2px; color:var(--pink);
+               text-shadow:0 1px 4px #000; margin-bottom:4px; }
+  #hypebar { height:clamp(10px, 1.5vh, 20px); border-radius:7px; background:#000a; border:1px solid #ffffff33; overflow:hidden; }
+  #hype { height:100%; width:0%; background:linear-gradient(90deg,#9d174d,#f472b6); transition:width .3s; }
+  body.fever #hypewrap { filter:drop-shadow(0 0 14px #f472b6); }
+
+  /* left sidebar stats */
+  #top { grid-column:1; grid-row:2; align-self:start; min-width:0; }
+  #top h3 { font-size:clamp(12px, 1.7vh, 18px); letter-spacing:2px; color:#93c5fd; text-shadow:0 1px 4px #000;
+            margin-bottom:6px; font-weight:700; }
+  #top h3.lk { color:#f9a8d4; margin-top:14px; }
+  .grow { display:flex; justify-content:space-between; gap:14px; font-size:clamp(13px, 2vh, 24px); padding:2px 0;
+          text-shadow:0 1px 3px #000; }
+  .grow b { color:#fde047; }
+  .grow.like b { color:#f9a8d4; }
+  .grow.like em { color:#94a3b8; font-style:normal; font-size:12px; }
+  .empty { color:#94a3b8; font-size:clamp(12px, 1.6vh, 16px); text-shadow:0 1px 3px #000; }
+  .nrow { display:flex; gap:10px; font-size:clamp(11px, 1.6vh, 17px); padding:1px 0;
+          text-shadow:0 1px 3px #000; text-align:left; }
+  .nrow code { color:#fde047; font-weight:700; min-width:60px; }
+  .nrow span { color:#cbd5e1; }
+  #notation { margin:6px auto 0; max-width:620px; }
+
+  /* toasts - right column */
+  #toasts { grid-column:3; grid-row:2; align-self:start; justify-self:end; width:100%;
+           display:flex; flex-direction:column; gap:8px; align-items:flex-end; }
+  .toast { padding:8px 14px; border-radius:12px; background:linear-gradient(90deg,#000c,#1e1b4bb0);
+           border:1px solid #ffffff22; font-size:clamp(13px, 1.9vh, 20px); animation:in .3s ease-out;
+           max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .toast b { color:#fde047; }
+  .toast .d { color:var(--cyan); font-weight:700; }
+  @keyframes in { from { opacity:0; transform:translateX(40px); } to { opacity:1; transform:none; } }
+  .toast.out { opacity:0; transition:opacity .4s; }
+
+  /* big popups */
+  #flash { position:absolute; inset:0; display:grid; place-items:center; font-size:clamp(40px, 9vh, 110px);
+           font-weight:900; letter-spacing:4px; text-align:center; opacity:0; pointer-events:none; }
+  #flash.show { animation:pop 2.2s ease-out; }
+  #flash .l1 { color:#fde047; text-shadow:0 0 30px #f59e0b; }
+  @keyframes pop { 0%{opacity:0; transform:scale(.6)} 15%{opacity:1; transform:scale(1.05)}
+                   30%{transform:scale(1)} 80%{opacity:1} 100%{opacity:0} }
+
+  #status { position:absolute; right:1.8vw; bottom:1.4vh;
+           font-size:clamp(11px, 1.4vh, 15px); color:#ffffff88; text-shadow:0 1px 3px #000; }
+
+  /* collapsed game switcher (bottom-left) */
+  #switcher { margin-top:8px; display:flex; flex-direction:column-reverse; align-items:flex-start; gap:6px;
+              pointer-events:auto; }
+  #switchmenu { display:none; flex-direction:column; gap:6px; align-items:flex-start; }
+  #switcher.open #switchmenu { display:flex; }
+  #switchmenu .gamerow { display:flex; flex-direction:column; gap:2px; align-items:flex-start; }
+  #switchmenu .tip { font-size:clamp(9px, 1.2vh, 12px); color:#ffffffaa; text-shadow:0 1px 3px #000;
+                      padding-left:6px; max-width:min(260px, 70vw); line-height:1.25; }
+  #switcher button { background:#000b; color:#e2e8f0; border:1px solid #ffffff44; border-radius:999px;
+                     padding:5px 14px; font-size:clamp(12px, 1.6vh, 16px); font-weight:700; cursor:pointer; }
+  #switcher button:hover { background:#1e293bcc; }
+  #switcher button.on { background:#f9a8d4; color:#0f172a; border-color:#f9a8d4; }
+  #switchbtn { border-color:#ffffff77; }
+  body.noswitch #switcher { display:none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="note">TEST - do NOT send gifts, they won't do anything in this game</div>
+  <div id="boss">
+    <div id="bossview">
+      <div id="fight"><span id="hero">🧔</span><span id="weapon">⚔️</span><span id="bossemoji">🌵</span></div>
+      <div id="bossname">Cactus King</div>
+      <div id="hpwrap"><div id="hp"></div><div id="hptext">500 / 500</div></div>
+      <div id="level">LV 1</div><div id="viewers">&#128065; 0</div><div id="roses">🌹 0/25</div><div id="power">⚡ +0%</div>
+    </div>
+    <div id="trivia" style="display:none">
+      <div id="tround">ROUND 1 / 20</div>
+      <div id="tq">7 + 5 = ?</div>
+      <div id="thint">type the answer in chat</div>
+    </div>
+    <div id="chess" style="display:none">
+      <div id="cround">ROUND 1 / 20 · CHESS SOLVER</div>
+      <div id="cboardwrap"><div id="cboard"></div>
+        <svg id="carrow" width="496" height="496" viewBox="0 0 496 496"></svg></div>
+      <div id="cmsg">find the mate in 1 - type the move in chat (e.g. e4, Nf3, Qxf1, O-O)</div>
+      <div id="notation" style="display:none"></div>
+    </div>
+  </div>
+  <div id="left">
+    <div id="scorepanel">
+      <h3>🏆 TOP GUESSERS</h3>
+      <div id="scoreboard"></div>
+    </div>
+    <div id="bosspanels" style="display:none">
+      <h3>TOP GIFTERS</h3><div id="toprows"></div>
+      <h3 class="lk">TOP LIKERS</h3><div id="likerows"></div>
+    </div>
+    <div id="hypewrap">
+      <div id="hypelabel">HYPE</div>
+      <div id="hypebar"><div id="hype"></div></div>
+    </div>
+    <div id="switcher">
+      <div id="switchmenu">
+        <div class="gamerow"><button data-game="trivia" title="Math questions - type the answer in chat. Likes boost your points.">Trivia</button><span class="tip">Math questions - type the answer in chat. Likes boost your points.</span></div>
+        <div class="gamerow"><button data-game="triviaplus" title="Trivia with streaks - 3 in a row earns bonus points.">Trivia+</button><span class="tip">Trivia with streaks - 3 in a row earns bonus points.</span></div>
+        <div class="gamerow"><button data-game="guessword" title="Guess the hidden word - each gift reveals a letter.">Guess Word</button><span class="tip">Guess the hidden word - each gift reveals a letter.</span></div>
+        <div class="gamerow"><button data-game="chess" title="Find the mate in 1 - type the move in chat (e.g. Nf6#).">Chess</button><span class="tip">Find the mate in 1 - type the move in chat (e.g. Nf6#).</span></div>
+        <div class="gamerow"><button data-game="boss" title="Gift Boss Battle - gifts damage the boss, likes add power.">Boss</button><span class="tip">Gift Boss Battle - gifts damage the boss, likes add power.</span></div>
+        <div class="gamerow"><button data-cmd="scoreboard" title="Show or hide the Top Guessers board.">🏆 Scoreboard</button><span class="tip">Show or hide the Top Guessers board.</span></div>
+        <div class="gamerow"><button data-cmd="notation" title="Show or hide the chess notation cheat sheet.">📖 Notation</button><span class="tip">Show or hide the chess notation cheat sheet.</span></div>
+      </div>
+      <button id="switchbtn">🎮 Games ▾</button>
+    </div>
+  </div>
+  <div id="right">
+    <div id="toasts"></div>
+    <div id="recentpanel">
+      <h3 class="lk">RECENT GUESSES</h3>
+      <div id="recentlist"></div>
+    </div>
+  </div>
+  <div id="flash"></div>
+  <div id="status">connecting...</div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  // In OBS (browser source) the page must be transparent; in a normal browser a
+  // transparent page is just white, so default to the dark preview background there.
+  const inOBS = !!window.obsstudio;
+  if (params.has('bg')) {
+    const bg = params.get('bg');
+    if (bg !== '0' && bg !== 'transparent') document.body.classList.add(bg === 'green' ? 'green' : 'dark');
+  } else if (!inOBS) {
+    document.body.classList.add('dark');
+  }
+  const WSPORT = params.get('ws') || 8765;
+  if (params.get('switcher') === '0') document.body.classList.add('noswitch');
+  let sock = null;
+  let chessSel = null;
+
+  const el = { hp:$('hp'), hptext:$('hptext'), boss:$('boss'), bossname:$('bossname'),
+               bossemoji:$('bossemoji'), level:$('level'), viewers:$('viewers'), roses:$('roses'),
+               power:$('power'), hype:$('hype'), tq:$('tq'), tround:$('tround'), thint:$('thint'),
+               scoreboard:$('scoreboard'), recentlist:$('recentlist'),
+               cround:$('cround'), cboard:$('cboard'), cmsg:$('cmsg'), notation:$('notation'),
+               top:$('toprows'), likes:$('likerows'), toasts:$('toasts'), flash:$('flash'),
+               status:$('status') };
+
+  function esc(x) { return String(x ?? '').replace(/[<>&]/g, ''); }
+
+  const NOTATION_HELP = [
+    ['e4', 'pawn to e4 (pawns have no letter)'],
+    ['Nf3', 'knight to f3  (K=king Q=queen R=rook B=bishop N=knight)'],
+    ['Qxf1', 'queen captures on f1  (x = capture)'],
+    ['Bxc6+', 'bishop captures on c6, check'],
+    ['Nxf6#', 'checkmate (the # is optional: Nxf6 also works)'],
+    ['O-O', 'castle kingside (O-O-O = queenside, 0-0 also works)'],
+    ['e8=Q', 'pawn promotes to queen (e8Q also works)'],
+    ['Nbd7', 'disambiguation: the knight from the b-file'],
+    ['e2e4', 'plain coordinates work too'],
+  ];
+  const GLYPH = {P:'♟',N:'♞',B:'♝',R:'♜',Q:'♛',K:'♚',p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
+
+  function renderState(s) {
+    const isChess = s.game === 'chess';
+    const isChatGame = s.game === 'trivia' || s.game === 'triviaplus' || s.game === 'guessword';
+    const isBoss = !isChess && !isChatGame;
+    $('bossview').style.display = isBoss ? '' : 'none';
+    $('trivia').style.display = isChatGame ? '' : 'none';
+    $('chess').style.display = isChess ? '' : 'none';
+    $('bosspanels').style.display = '';
+    $('scorepanel').style.display = (isBoss || s.show_scores === false) ? 'none' : '';
+    $('recentpanel').style.display = isBoss ? 'none' : '';
+    el.status.textContent = s.status + (s.fever ? '  ·  FEVER x2' : '');
+
+    if (!isBoss) {
+      // shared side panels: left = top guessers, right = recent guesses
+      el.scoreboard.innerHTML = '';
+      (s.scores || []).forEach(([u, n], i) => {
+        const row = document.createElement('div');
+        row.className = 'grow';
+        row.innerHTML = `<span>${i + 1}. ${esc(u)}</span><b>${n}</b>`;
+        el.scoreboard.appendChild(row);
+      });
+      if (!(s.scores || []).length) el.scoreboard.innerHTML = '<div class="empty">no guessers yet :(</div>';
+      el.recentlist.innerHTML = '';
+      (s.recent || []).forEach((r) => {
+        const row = document.createElement('div');
+        row.className = 'grow like';
+        row.innerHTML = `<span>${esc(r.user)}</span><span>${esc(r.text)} ${r.ok ? '✔ +' + r.points + (r.speed ? ' ⚡' + r.speed : '') : '✘'}</span>`;
+        el.recentlist.appendChild(row);
+      });
+    }
+
+    if (isChess) {
+      el.cround.textContent = `ROUND ${s.round || 1} / ${s.rounds_total || 20}  ·  CHESS SOLVER  ·  `
+        + `${(s.mode || '').toUpperCase()}  ·  MATCH ${s.match || 1}  ·  ⏱ ${s.time_left ?? 0}s`;
+      el.cboard.innerHTML = '';
+      (s.board || []).forEach((row, r) => {
+        row.forEach((pc, f) => {
+          const sq = document.createElement('div');
+          sq.className = 'csq ' + (((r + f) % 2 === 0) ? 'l' : 'd')
+            + (pc ? (pc === pc.toUpperCase() ? ' w' : ' b') : '');
+          const square = 'abcdefgh'[f] + (8 - r);
+          sq.dataset.square = square;
+          if (chessSel === square) sq.classList.add('sel');
+          sq.textContent = pc ? (GLYPH[pc] || pc) : '';
+          if (f === 0) {
+            const cr = document.createElement('span');
+            cr.className = 'cr'; cr.textContent = String(8 - r);
+            sq.appendChild(cr);
+          }
+          if (r === 7) {
+            const cf = document.createElement('span');
+            cf.className = 'cf'; cf.textContent = 'abcdefgh'[f];
+            sq.appendChild(cf);
+          }
+          el.cboard.appendChild(sq);
+        });
+      });
+      el.cmsg.textContent = s.solution
+        ? `CHECKMATE: ${s.solution}` + (s.hold_left ? ` - next puzzle in ${s.hold_left}s` : '')
+        : `find the mate in 1 (${s.turn} to move) - type e4, Nf3, Qxf1, O-O ... or click two squares`;
+      el.cmsg.classList.toggle('solved', !!s.solution);
+      drawArrow(s.last_guess);
+      const showNot = !!s.show_notation;
+      el.notation.style.display = showNot ? '' : 'none';
+      if (showNot) {
+        el.notation.innerHTML = '<h3 class="sec">HOW TO TYPE A MOVE</h3>' +
+          NOTATION_HELP.map(([ex, def]) =>
+            `<div class="nrow"><code>${ex}</code><span>${def}</span></div>`).join('');
+      }
+    } else if (isChatGame) {
+      const title = s.title || 'MATH TRIVIA';
+      el.tround.textContent = `ROUND ${s.round || 1} / ${s.rounds_total || 20}  ·  ${title}  ·  `
+        + `${(s.mode || '').toUpperCase()}  ·  MATCH ${s.match || 1}`
+        + (s.time_left !== undefined ? `  ·  ⏱ ${s.time_left}s` : '');
+      el.tq.textContent = s.game === 'guessword' ? (s.masked || '') : ((s.question || '') + ' = ?');
+      el.thint.textContent = s.game === 'guessword'
+        ? 'type the word in chat - gifts reveal a letter'
+        : 'type the answer in chat - faster answer ⚡ + likes before your guess = more points';
+    } else {
+      const pct = Math.max(0, Math.min(100, 100 * s.hp / s.max));
+      el.hp.style.width = pct + '%';
+      el.hptext.textContent = `${Math.max(0, s.hp)} / ${s.max}`;
+      el.bossname.textContent = s.boss;
+      el.bossemoji.textContent = s.emoji || '👾';
+      el.level.textContent = 'LV ' + s.level;
+      el.viewers.textContent = '👁 ' + (s.viewers ?? 0);
+      el.roses.textContent = '🌹 ' + (s.roses ?? 0) + '/' + (s.rose_need ?? 25);
+      el.power.textContent = '⚡ +' + Math.round((s.power || 0) * 100) + '%';
+      el.hype.style.width = Math.min(100, 100 * s.hype / s.hype_max) + '%';
+      document.body.classList.toggle('fever', !!s.fever);
+    }
+
+    // gifters + likers for every game mode (left column)
+    el.top.innerHTML = '';
+    (s.gifters || []).forEach(([u, d]) => {
+      const row = document.createElement('div');
+      row.className = 'grow';
+      row.innerHTML = `<span>${esc(u)}</span><b>${d}</b>`;
+      el.top.appendChild(row);
+    });
+    if (!(s.gifters || []).length) el.top.innerHTML = '<div class="empty">no gifters yet :(</div>';
+    el.likes.innerHTML = '';
+    (s.likers || []).forEach((row) => {
+      const [u, d, r] = row;
+      const el_ = document.createElement('div');
+      el_.className = 'grow like';
+      el_.innerHTML = `<span>${esc(u)}</span><span><b>${d}</b>${r ? ` <em>+${r}</em>` : ''}</span>`;
+      el.likes.appendChild(el_);
+    });
+    if (!(s.likers || []).length) el.likes.innerHTML = '<div class="empty">no likers yet :(</div>';
+  }
+
+  function toast(html) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = html;
+    el.toasts.prepend(t);
+    while (el.toasts.children.length > 6) el.toasts.lastChild.remove();
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 500); }, 4000);
+  }
+
+  function flash(l1) {
+    el.flash.innerHTML = `<div class="l1">${l1}</div>`;
+    el.flash.classList.remove('show');
+    void el.flash.offsetWidth;          // restart the animation
+    el.flash.classList.add('show');
+  }
+
+  function onEvent(e) {
+    if (e.type === 'gift') {
+      el.boss.classList.remove('hit'); void el.boss.offsetWidth;
+      el.boss.classList.add('hit');
+      toast(`<b>${e.user}</b> sent ${e.name} <span class="d">+${e.diamonds}</span>`);
+    } else if (e.type === 'heal') {
+      toast(e.hp > 0
+        ? `<span style="color:#4ade80">+${e.hp} HP</span> - <b>${e.user}</b> said 123`
+        : `<span style="color:#94a3b8">already full HP</span> - <b>${e.user}</b> said 123`);
+    } else if (e.type === 'diamond') {
+      for (let i = 0; i < Math.min(e.count, 6); i++) setTimeout(dropDiamond, i * 120);
+    } else if (e.type === 'storm') {
+      flash('ROSE STORM! 🌹');
+    } else if (e.type === 'lead') {
+      toast(`👑 <b>${e.user}</b> takes 1st place (${e.score})`);
+    } else if (e.type === 'chess_correct') {
+      flash('CORRECT! ✔');
+    } else if (e.type === 'chess_hint') {
+      toast(`💡 hint: the piece to move is <b>${esc(e.piece)}</b>`);
+    } else if (e.type === 'trivia_correct') {
+      flash('CORRECT! ✔');
+    } else if (e.type === 'word_correct') {
+      flash(`<div>CORRECT! ✔</div><div style="font-size:34px">${e.word}</div>`);
+    } else if (e.type === 'trivia_wrong') {
+      toast(`<b>${esc(e.user)}</b> guessed ${esc(e.option)} - wrong`);
+    } else if (e.type === 'word_hint') {
+      toast(`💡 hint: letter <b>${esc(e.letter)}</b>`);
+    } else if (e.type === 'streak') {
+      toast(`🔥 <b>${esc(e.user)}</b> is on a ${e.streak} streak!`);
+    } else if (e.type === 'round_solved') {
+      flash(`CHECKMATE!<br>${esc(e.answer)}`);
+    } else if (e.type === 'round_timeout') {
+      toast(`⏰ time's up! the answer was <b>${esc(e.answer)}</b>`);
+    } else if (e.type === 'match_end') {
+      flash(`MATCH OVER!<br>WINNER: ${esc(e.winner || 'nobody')} (${e.score})`);
+      if (e.top && e.top.length) {
+        toast('🏆 final: ' + e.top.slice(0, 5).map(([u, n]) => `${esc(u)} ${n}`).join(' · '));
+      }
+    } else if (e.type === 'levelup') {
+      flash(`BOSS DEFEATED!<br>LV ${e.level}`);
+    } else if (e.type === 'fever') {
+      flash('FEVER! x2');
+    }
+  }
+
+  function drawArrow(g) {
+    const svg = $('carrow');
+    if (!svg) return;
+    if (!g) { svg.innerHTML = ''; return; }
+    const cx = (sq) => 'abcdefgh'.indexOf(sq[0]) * 62 + 31;
+    const cy = (sq) => (8 - parseInt(sq[1], 10)) * 62 + 31;
+    const x1 = cx(g.from), y1 = cy(g.from), x2 = cx(g.to), y2 = cy(g.to);
+    const color = g.ok ? '#22c55e' : '#ef4444';
+    svg.innerHTML =
+      `<defs><marker id="ah" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">` +
+      `<path d="M0,0 L6,3 L0,6 z" fill="${color}"/></marker></defs>` +
+      `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="10" ` +
+      `stroke-linecap="round" opacity=".85" marker-end="url(#ah)"/>`;
+  }
+
+  function dropDiamond() {
+    const d = document.createElement('div');
+    d.className = 'diamond';
+    d.textContent = '💎';
+    d.style.left = (10 + Math.random() * 80) + '%';
+    document.getElementById('stage').appendChild(d);
+    setTimeout(() => d.remove(), 1700);
+  }
+
+  function connect() {
+    const ws = new WebSocket(`ws://${location.hostname}:${WSPORT}`);
+    sock = ws;
+    ws.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.type === 'state') {
+        document.querySelectorAll('#switcher button[data-game]').forEach((b) => {
+          const on = b.dataset.game === msg.game;
+          b.classList.toggle('on', on);
+          if (on) document.getElementById('switchbtn').textContent = '🎮 ' + b.textContent + ' ▾';
+        });
+        renderState(msg);
+      }
+      else onEvent(msg);
+    };
+    ws.onopen = () => el.status.textContent = 'connected';
+    ws.onclose = () => { el.status.textContent = 'game offline - retrying...'; setTimeout(connect, 2000); };
+    ws.onerror = () => ws.close();
+  }
+  document.getElementById('switchbtn').addEventListener('click', () => {
+    document.getElementById('switcher').classList.toggle('open');
+  });
+  document.querySelectorAll('#switcher button[data-game]').forEach((b) =>
+    b.addEventListener('click', () => {
+      document.getElementById('switcher').classList.remove('open');
+      if (sock && sock.readyState === 1) sock.send(JSON.stringify({cmd: 'switch', game: b.dataset.game}));
+    }));
+  document.querySelectorAll('#switcher button[data-cmd]').forEach((b) =>
+    b.addEventListener('click', () => {
+      document.getElementById('switcher').classList.remove('open');
+      if (sock && sock.readyState === 1) sock.send(JSON.stringify({cmd: b.dataset.cmd}));
+    }));
+  el.cboard.addEventListener('click', (ev) => {
+    const sq = ev.target.closest('.csq');
+    if (!sq || !sq.dataset.square) return;
+    const square = sq.dataset.square;
+    if (!chessSel) {
+      chessSel = square;
+      document.querySelectorAll('#cboard .csq').forEach((x) =>
+        x.classList.toggle('sel', x.dataset.square === chessSel));
+      return;
+    }
+    if (chessSel === square) {
+      chessSel = null;
+      document.querySelectorAll('#cboard .csq').forEach((x) => x.classList.remove('sel'));
+      return;
+    }
+    const uci = chessSel + square;
+    chessSel = null;
+    document.querySelectorAll('#cboard .csq').forEach((x) => x.classList.remove('sel'));
+    if (sock && sock.readyState === 1) sock.send(JSON.stringify({cmd: 'move', uci: uci}));
+  });
+  connect();
+</script>
+</body>
+</html>
