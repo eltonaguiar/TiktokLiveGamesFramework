@@ -195,6 +195,16 @@ not be a pure gift-begging loop. Prefer a real game with skill/guessing, not jus
 
 ## 6. Verification (real runs)
 
+- Static demo archive: `overlay/arcade.html` embeds all 6 games via
+  `overlay/index.html?demo=<game>&switcher=0&bg=dark`, powered by `overlay/demo.js` (browser
+  mirror of the Python state machines). GitHub Pages:
+  `https://eltonaguiar.github.io/TiktokLiveGamesFramework/overlay/arcade.html` (root
+  `index.html` redirects there). Verified on 2026-12-29: root URL loads the arcade title with
+  6 iframes, Trivia/Trivia+/Guess Word run immediately, Chess reaches `CHECKMATE: Qxf7#`,
+  Shell Game reaches `result` (`CUP 1 WINS!`), Boss reaches `level 2` with `hp 649/675`; 0 page
+  errors, 0 console errors.
+- `.venv/Scripts/python.exe tests/test_arcade_assets.py` -> static asset checks for the
+  archive/demo page.
 - `python game.py --demo --seconds 2 --user @testuser` -> exit 0, terminal renders trivia /
   shell panels without errors.
 - `python bridge.py --demo --demo-seconds 2 --http-port 8012 --ws-port 8776 --user @tfhost` ->
