@@ -180,11 +180,27 @@ not be a pure gift-begging loop. Prefer a real game with skill/guessing, not jus
 ### Main overlay integration - `overlay/index.html`
 - New **Shell Game** entry in the `🎮 Games` switcher with a tooltip:
   "Shell Game - watch the prize, follow the shuffle, then type 1, 2 or 3 in chat."
-- `renderState` shows `#shell` (`iframe` -> `shell_game.html?embed=1&bg=0`) when
+- `renderState` shows `#shell` (`iframe` -> `shell_game.html?embed=1&bg=0` plus forwarded
+  `skin`/`covers`/`prize`/`audio` params) when
   `s.game === 'shellgame'`, hides the other center blocks, and posts every snapshot to the
-  iframe. Left column keeps TOP GUESSERS / TOP GIFTERS / TOP LIKERS; right column keeps
+  iframe. A `#shellopts` chooser (Skin / Covers / Prize / Sound) is shown in demo mode or with
+  `?shellopts=1`; changes are sent live via `ShellGame.setConfig()` / `shellconfig` postMessage.
+  Left column keeps TOP GUESSERS / TOP GIFTERS / TOP LIKERS; right column keeps
   RECENT GUESSES and toasts.
 - New toasts for `shell_correct`, `shell_reveal`, `shell_hint`.
+- Shell skins/role-play (in `overlay/shell_game.html`, selectable in the overlay or via
+  `?skin=neon|backalley|noir|ballpark|moonlight&covers=auto|shells|gloves&prize=auto|coin|pearl|diamond`):
+  - `neon` (existing bright arcade, gold shells, diamond), `backalley` (dim, warm lamp, dark
+    wood table, shady dealer voice + lines), `noir` (very dim monochrome detective),
+    `ballpark` (dim night stadium, baseball glove covers), `moonlight` (soft blue night).
+  - Covers: procedural shells (`makeCup`) or 3D baseball gloves (`makeGlove`); prize: diamond,
+    coin (`coinGroup`), pearl (`pearlMat` with iridescence); `auto` rotates per round.
+  - Audio: WebAudio `SoundFX` (reveal, shuffle ticks, guess, win, lose - all synthesized, no
+    audio files) plus `speechSynthesis` dealer voice with per-skin pitch/rate and flavor lines
+    (`FLAVOR`). `M` or the Sound button toggles; `audio=0` starts muted.
+  - Exposes `window.ShellGame = { applyState, getState, guess, startDemo, setSkin, setCovers,
+    setPrize, setAudio, setConfig, getConfig, getLook, unlockAudio }`; sets
+    `window.__shellGameState`; dispatches `shellgame:state` CustomEvent on every change.
 
 ### Bridge - `bridge.py`
 - Demo mode simulates 1/2/3 guesses, likes and gifts when the active game has `prize_cup`.
@@ -204,7 +220,22 @@ not be a pure gift-begging loop. Prefer a real game with skill/guessing, not jus
   Shell Game reaches `result` (`CUP 1 WINS!`), Boss reaches `level 2` with `hp 649/675`; 0 page
   errors, 0 console errors.
 - `.venv/Scripts/python.exe tests/test_arcade_assets.py` -> static asset checks for the
-  archive/demo page.
+  archive/demo page (7 tests, including Shell Game skins/covers/prizes/audio hooks and overlay
+  option forwarding).
+- Shell Game skins/role-play verified in real browsers on 2026-12-29:
+  - standalone `shell_game.html?demo=1&bg=dark&skin=backalley&covers=gloves&prize=coin`:
+    Back Alley body class, 3D glove covers + coin prize, dealer lines per phase
+    (`"Eyes on the prize, pal. Don't blink now."`), 0 page/console errors; switching to
+    Noir + shells + pearl and Moonlight updates `getConfig()` / `getLook()` and persists
+    through round transitions.
+  - brightness check (screenshot mean luminance on 1280x720 dark preview): Neon ~107,
+    Night Ballpark ~37, Back Alley ~21-22, Moonlight ~22, Midnight Noir ~17 - the
+    alternative skins are substantially less bright than Neon.
+  - overlay `index.html?demo=shellgame&switcher=0&bg=dark&skin=ballpark&covers=gloves&prize=coin&audio=0`:
+    outer `#shellopts` visible, selects forward to iframe `src`, changes propagate live
+    (skin ballpark -> backalley, covers gloves -> shells, prize coin -> pearl, audio off -> on),
+    config survives switching to another game and back; inner controls/skinbar stay hidden in
+    embed mode; iframe 689x627; 0 page/console errors.
 - `python game.py --demo --seconds 2 --user @testuser` -> exit 0, terminal renders trivia /
   shell panels without errors.
 - `python bridge.py --demo --demo-seconds 2 --http-port 8012 --ws-port 8776 --user @tfhost` ->

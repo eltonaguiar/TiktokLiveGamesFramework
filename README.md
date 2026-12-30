@@ -219,11 +219,26 @@ LIVE (Python bridge, TikTokLive events, OBS / LIVE Studio source).
   (+1 per 5 likes sent during the round, max +10).
 - Gifts make the prize gem flash briefly as a hint for everyone (and count on TOP GIFTERS);
   likes count on TOP LIKERS.
+- **Skins and role-play variants** (`overlay/shell_game.html`):
+  - Skins: `neon` (bright arcade, default), `backalley` (dim, shady dealer with speech-synthesis
+    voice + SFX), `noir` (near-monochrome detective), `ballpark` (dim night stadium) and
+    `moonlight` (soft blue night).
+  - Covers: `shells` and `gloves` (procedural 3D baseball gloves), or `auto` to rotate per round.
+  - Prize: `coin`, `pearl`, `diamond`, or `auto` to rotate per round.
+  - URL params (standalone or main overlay):
+    `?skin=backalley&covers=gloves&prize=coin` (add `audio=0` to mute; add `shellopts=1` to the
+    main overlay to show the skin/covers/prize/sound chooser on screen, e.g.
+    `http://localhost:8000/?skin=backalley&shellopts=1`).
+  - In the demo archive and main overlay, the chooser is shown automatically in `?demo=` mode.
+    Audio uses WebAudio for SFX and `speechSynthesis` for the dealer's voice (browser autoplay
+    rules may require one click; `M` toggles sound).
 - The 3D view is `overlay/shell_game.html` (Three.js 0.170, procedural geometry only, no
   external images/models). Inside the main overlay it runs as an embedded view; it can also run
   standalone:
   - `http://localhost:8000/shell_game.html?ws=8765` - follows the bridge's Shell Game state
   - `http://localhost:8000/shell_game.html?demo=1&bg=dark` - standalone demo loop (no bridge)
+  - `http://localhost:8000/shell_game.html?demo=1&bg=dark&skin=backalley&covers=gloves&prize=coin`
+    - demo with a specific skin / cover / prize
 
 ### Boss (`boss`)
 - Gifts deal damage: `damage = diamonds x combo x level` (x2 during FEVER).

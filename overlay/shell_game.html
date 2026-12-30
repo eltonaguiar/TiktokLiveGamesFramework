@@ -6,9 +6,50 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: transparent;
-                font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #fff; }
+                font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #fff;
+                --accent: #22d3ee; --accent2: #f472b6;
+                --banner-glow: #f59e0b; --sub-color: #fde68a;
+                --hud-bg: #000a; --hud-border: #ffffff33;
+                --phase-color: #22d3ee; --phase-hot: #f472b6; --phase-win: #4ade80; --phase-lose: #fb7185;
+                --dealer-bg: #000a; --dealer-color: #fde68a;
+                --chip-bg: #000b; --chip-border: #ffffff33; --chip-on: #fde047; --chip-on-text: #111; }
   body.dark { background: radial-gradient(ellipse at 50% 35%, #1a1030 0%, #0b0e14 55%, #05060a 100%); }
+  body.dark.skin-backalley { background: radial-gradient(ellipse at 50% 30%, #2a1a0d 0%, #0d0906 52%, #050403 100%); }
+  body.dark.skin-noir { background: radial-gradient(ellipse at 50% 30%, #16181d 0%, #07080a 55%, #020203 100%); }
+  body.dark.skin-ballpark { background: radial-gradient(ellipse at 50% 25%, #14261a 0%, #070d08 55%, #030503 100%); }
+  body.dark.skin-moonlight { background: radial-gradient(ellipse at 50% 30%, #0f1830 0%, #070b14 55%, #03050a 100%); }
   body.green { background: #00ff00; }
+
+  /* ---- alternative skins (HUD palette) ---- */
+  body.skin-backalley {
+    --accent: #e0b070; --accent2: #c0563a; --banner-glow: #7c2d12; --sub-color: #e8c99a;
+    --hud-bg: #0b0805cc; --hud-border: #e0b07055;
+    --phase-color: #e0b070; --phase-hot: #e08a5a; --phase-win: #a3c98a; --phase-lose: #d97a6a;
+    --dealer-bg: #120c06ee; --dealer-color: #f1d3a8;
+    --chip-bg: #120c06ee; --chip-border: #e0b07055; --chip-on: #e0b070; --chip-on-text: #1a1008;
+  }
+  body.skin-noir {
+    --accent: #cbd5e1; --accent2: #94a3b8; --banner-glow: #1f2937; --sub-color: #cbd5e1;
+    --hud-bg: #050608cc; --hud-border: #cbd5e144;
+    --phase-color: #cbd5e1; --phase-hot: #aeb8c6; --phase-win: #d1d5db; --phase-lose: #9ca3af;
+    --dealer-bg: #08090bee; --dealer-color: #d7dde8;
+    --chip-bg: #08090bee; --chip-border: #cbd5e144; --chip-on: #d7dde8; --chip-on-text: #0b0d10;
+  }
+  body.skin-ballpark {
+    --accent: #e6c36a; --accent2: #6a9a5a; --banner-glow: #3f2d12; --sub-color: #e9d9a8;
+    --hud-bg: #050a06cc; --hud-border: #e6c36a44;
+    --phase-color: #e6c36a; --phase-hot: #a7c98a; --phase-win: #a3d98a; --phase-lose: #d98a7a;
+    --dealer-bg: #070d08ee; --dealer-color: #ead9a8;
+    --chip-bg: #070d08ee; --chip-border: #e6c36a44; --chip-on: #e6c36a; --chip-on-text: #12180c;
+  }
+  body.skin-moonlight {
+    --accent: #b8c9ff; --accent2: #a78bfa; --banner-glow: #1e3a5f; --sub-color: #c7d4ff;
+    --hud-bg: #050814cc; --hud-border: #b8c9ff44;
+    --phase-color: #b8c9ff; --phase-hot: #b5a8ff; --phase-win: #a8e0c0; --phase-lose: #d0a0b8;
+    --dealer-bg: #080d1aee; --dealer-color: #cfdaff;
+    --chip-bg: #080d1aee; --chip-border: #b8c9ff44; --chip-on: #b8c9ff; --chip-on-text: #0a1020;
+  }
+
   #wrap { position: absolute; inset: 0; }
   canvas { display: block; width: 100%; height: 100%; }
 
@@ -16,41 +57,73 @@
          justify-content: space-between; padding: 2.2vh 2.2vw; }
 
   #topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  #round { padding: 4px 16px; border-radius: 999px; background: #000a; border: 1px solid #ffffff33;
-           font-weight: 800; font-size: clamp(12px, 1.8vh, 22px); letter-spacing: 2px; color: #fde047;
+  #round { padding: 4px 16px; border-radius: 999px; background: var(--hud-bg); border: 1px solid var(--hud-border);
+           font-weight: 800; font-size: clamp(12px, 1.8vh, 22px); letter-spacing: 2px; color: var(--accent);
            text-shadow: 0 1px 6px #000; white-space: nowrap; }
-  #phase { padding: 4px 16px; border-radius: 999px; background: #000a; border: 1px solid #ffffff33;
-           font-weight: 900; font-size: clamp(12px, 1.9vh, 24px); letter-spacing: 2px; color: #22d3ee;
+  #phase { padding: 4px 16px; border-radius: 999px; background: var(--hud-bg); border: 1px solid var(--hud-border);
+           font-weight: 900; font-size: clamp(12px, 1.9vh, 24px); letter-spacing: 2px; color: var(--phase-color);
            text-shadow: 0 1px 6px #000; white-space: nowrap; }
-  #phase.win { color: #4ade80; }
-  #phase.lose { color: #fb7185; }
-  #phase.hot { color: #f472b6; }
+  #phase.win { color: var(--phase-win); }
+  #phase.lose { color: var(--phase-lose); }
+  #phase.hot { color: var(--phase-hot); }
 
   #center { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: -2vh; }
   #banner { font-size: clamp(22px, 5.2vh, 68px); font-weight: 900; letter-spacing: 2px; text-align: center;
-            text-shadow: 0 0 26px #f59e0b, 0 3px 14px #000; color: #fff;
+            text-shadow: 0 0 26px var(--banner-glow), 0 3px 14px #000; color: #fff;
             transition: opacity .25s; }
+  body.skin-backalley #banner, body.skin-noir #banner { letter-spacing: 1px;
+    font-family: Georgia, "Times New Roman", serif; }
   #banner.pop { animation: pop .45s cubic-bezier(.2,1.4,.3,1); }
   @keyframes pop { 0% { transform: scale(.75); opacity: .4; } 100% { transform: scale(1); opacity: 1; } }
-  #sub { font-size: clamp(13px, 2.1vh, 26px); color: #fde68a; text-shadow: 0 1px 5px #000;
-         font-weight: 700; text-align: center; }
+  #sub { font-size: clamp(13px, 2.1vh, 26px); color: var(--sub-color); text-shadow: 0 1px 5px #000;
+         font-weight: 700; text-align: center; max-width: min(1000px, 94%); }
+
+  #dealer { display: none; align-items: center; gap: 8px; max-width: min(900px, 92%); margin-top: 2px;
+             padding: 5px 14px; border-radius: 12px; background: var(--dealer-bg);
+             border: 1px solid var(--hud-border); color: var(--dealer-color);
+             font-size: clamp(12px, 1.9vh, 22px); font-weight: 700; text-align: center;
+             text-shadow: 0 1px 4px #000; }
+  body.skin-backalley #dealer, body.skin-noir #dealer,
+  body.skin-ballpark #dealer, body.skin-moonlight #dealer { display: flex; }
+  #dealer .face { font-size: 1.35em; filter: saturate(.85); }
 
   #timerwrap { width: min(620px, 82%); height: clamp(8px, 1.2vh, 16px); border-radius: 999px;
-               background: #000a; border: 1px solid #ffffff33; overflow: hidden; opacity: 0; transition: opacity .2s; }
+               background: var(--hud-bg); border: 1px solid var(--hud-border); overflow: hidden; opacity: 0; transition: opacity .2s; }
   #timerwrap.on { opacity: 1; }
-  #timer { height: 100%; width: 100%; background: linear-gradient(90deg, #f472b6, #fde047, #22d3ee);
+  #timer { height: 100%; width: 100%; background: linear-gradient(90deg, var(--accent2), var(--chip-on), var(--accent));
            border-radius: 999px; transition: width .2s linear; }
+
+  /* skin / cover / prize switcher (standalone, or ?skinui=1 in embed) */
+  #skinbar { position: absolute; top: calc(2.2vh + 48px); right: 2.2vw; z-index: 5; pointer-events: auto;
+              display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; max-width: min(640px, 66vw); }
+  #skinbar .group { display: flex; align-items: center; gap: 2px; background: var(--hud-bg);
+                     border: 1px solid var(--hud-border); border-radius: 999px; padding: 3px 5px; }
+  #skinbar .grouplabel { font-size: clamp(8px, 1.05vh, 11px); font-weight: 800; letter-spacing: .8px;
+                          color: #cbd5e1; opacity: .8; padding: 0 3px; text-transform: uppercase; }
+  #skinbar button { background: transparent; color: #cbd5e1; border: 0; border-radius: 999px;
+                     padding: 3px 8px; font-size: clamp(9px, 1.25vh, 13px); font-weight: 800;
+                     cursor: pointer; white-space: nowrap; }
+  #skinbar button:hover { color: #fff; }
+  #skinbar button.on { background: var(--chip-on); color: var(--chip-on-text); }
+  #audiobtn { background: var(--hud-bg) !important; border: 1px solid var(--hud-border) !important;
+               color: var(--chip-on) !important; }
+  body.emb #skinbar { display: none; }
+  body.emb.show-skinui #skinbar { display: flex; }
 
   #bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   #controls { display: flex; gap: 10px; pointer-events: auto; }
-  #controls button { background: #000b; color: #fde047; border: 2px solid #fde04788; border-radius: 14px;
+  #controls button { background: var(--chip-bg); color: var(--chip-on); border: 2px solid var(--chip-border); border-radius: 14px;
                       padding: 8px 22px; font-size: clamp(16px, 2.6vh, 30px); font-weight: 900;
                       cursor: pointer; text-shadow: 0 1px 4px #000; }
-  #controls button:hover { background: #fde047; color: #111; }
+  #controls button:hover { background: var(--chip-on); color: var(--chip-on-text); }
   #msg { font-size: clamp(12px, 1.8vh, 20px); color: #cbd5e1; text-shadow: 0 1px 4px #000; text-align: center;
          min-height: 1.2em; }
   body.emb #controls { display: none; }
   body.emb #msg { display: none; }
+
+  @media (max-width: 700px) {
+    #skinbar { top: auto; bottom: calc(2.2vh + 90px); right: 2.2vw; max-width: 96vw; }
+  }
 </style>
 <script type="importmap">
 {
@@ -61,7 +134,7 @@
 }
 </script>
 </head>
-<body>
+<body class="skin-neon">
 <div id="wrap"></div>
 <div id="hud">
   <div id="topline">
@@ -71,6 +144,7 @@
   <div id="center">
     <div id="banner">SHELL GAME</div>
     <div id="sub">Type 1, 2 or 3 in chat</div>
+    <div id="dealer"><span class="face" id="dealerface">🎩</span><span id="dealersay"></span></div>
     <div id="timerwrap"><div id="timer"></div></div>
   </div>
   <div id="bottom">
@@ -81,6 +155,30 @@
     </div>
     <div id="msg">loading…</div>
   </div>
+</div>
+<div id="skinbar">
+  <div class="group">
+    <span class="grouplabel">Skin</span>
+    <button data-skin="neon">Neon</button>
+    <button data-skin="backalley">Back Alley</button>
+    <button data-skin="noir">Noir</button>
+    <button data-skin="ballpark">Ballpark</button>
+    <button data-skin="moonlight">Moonlight</button>
+  </div>
+  <div class="group">
+    <span class="grouplabel">Covers</span>
+    <button data-covers="auto">Auto</button>
+    <button data-covers="shells">Shells</button>
+    <button data-covers="gloves">Gloves</button>
+  </div>
+  <div class="group">
+    <span class="grouplabel">Prize</span>
+    <button data-prize="auto">Auto</button>
+    <button data-prize="coin">Coin</button>
+    <button data-prize="pearl">Pearl</button>
+    <button data-prize="diamond">Diamond</button>
+  </div>
+  <button id="audiobtn" title="Toggle sound and dealer voice (M)">🔊</button>
 </div>
 
 <script type="module">
@@ -93,6 +191,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const params = new URLSearchParams(location.search);
 const EMBED = params.get('embed') === '1';
 if (EMBED) document.body.classList.add('emb');
+if (params.get('skinui') === '1') document.body.classList.add('show-skinui');
 const inOBS = !!window.obsstudio;
 const bg = params.get('bg');
 if (bg === 'dark' || (bg !== 'green' && bg !== '0' && !inOBS && !EMBED)) document.body.classList.add('dark');
@@ -105,6 +204,132 @@ const POS_X = [-2.6, 0, 2.6];
 const CUP_RADIUS = 0.78;
 const CUP_HEIGHT = 1.25;
 const TABLE_Y = 0.0;
+
+// ---------------------------------------------------------------- skins
+const SKINS = {
+  neon: {
+    label: 'Neon Arcade',
+    exposure: 1.15, fogColor: 0x07070d, fogDensity: 0.028,
+    bloom: [0.85, 0.55, 0.18],
+    hemi: [0xbfd4ff, 0x120818, 0.55],
+    key: [0xffe2b0, 2.2],
+    pointA: [0xff2bd6, 38], pointB: [0x22d3ee, 34],
+    spot: [0xfff1c1, 220],
+    table: [0x120b22, 0.35, 0.55],
+    rim: [0xf6c453, 0x6b4200, 0.7],
+    rim2: [0x22d3ee, 0x0e7490, 1.4],
+    backRing: [0x7c3aed, 0.55],
+    floor: 0x0a0714,
+    shell: { color: 0xf6c453, metalness: 1.0, roughness: 0.22, emissive: 0x3b2400, emissiveIntensity: 0.35,
+             base: 0x1b102e, accents: [0x22d3ee, 0xf472b6, 0x4ade80], bandEmissive: 0.75 },
+    glove: { leather: 0x9a5a2a, accents: [0x22d3ee, 0xf472b6, 0x4ade80] },
+    dust: [0xffd88a, 0.75, 0.07],
+    prizeGlow: { coin: 0xffd27a, pearl: 0xffd9e8, diamond: 0x67e8f9 },
+    prizeLight: 14,
+    diamond: [0x67e8f9, 0x22d3ee],
+    voice: { pitch: 1.0, rate: 1.0 },
+    coversAuto: ['shells', 'gloves'], prizesAuto: ['diamond', 'coin', 'pearl']
+  },
+  backalley: {
+    label: 'Back Alley',
+    exposure: 0.78, fogColor: 0x090705, fogDensity: 0.052,
+    bloom: [0.16, 0.35, 0.4],
+    hemi: [0x9a8a74, 0x0a0705, 0.28],
+    key: [0xffb36b, 1.25],
+    pointA: [0xff5a36, 9], pointB: [0x3f6b5a, 7],
+    spot: [0xffc98a, 150],
+    table: [0x23160c, 0.85, 0.05],
+    rim: [0x8a6a3a, 0x1a0f04, 0.2],
+    rim2: [0x3b2a18, 0x000000, 0.0],
+    backRing: [0x5a3a1a, 0.16],
+    floor: 0x070604,
+    shell: { color: 0x6b4423, metalness: 0.18, roughness: 0.72, emissive: 0x0d0702, emissiveIntensity: 0.15,
+             base: 0x140d08, accents: [0xc08a50, 0x9a6b3f, 0xd6a868], bandEmissive: 0.15 },
+    glove: { leather: 0x8a5226, accents: [0xb98a4a, 0x9a6b3f, 0xd0a060] },
+    dust: [0xd9a15a, 0.35, 0.045],
+    prizeGlow: { coin: 0xffc66b, pearl: 0xffe1ec, diamond: 0xd9b382 },
+    prizeLight: 9,
+    diamond: [0xe8c9a0, 0x9a6a3a],
+    voice: { pitch: 0.35, rate: 0.82 },
+    coversAuto: ['shells', 'gloves', 'shells'], prizesAuto: ['coin', 'pearl', 'diamond']
+  },
+  noir: {
+    label: 'Midnight Noir',
+    exposure: 0.62, fogColor: 0x040406, fogDensity: 0.058,
+    bloom: [0.08, 0.28, 0.5],
+    hemi: [0x9aa7b8, 0x020203, 0.22],
+    key: [0xd7e0ee, 0.95],
+    pointA: [0x4a5f85, 6], pointB: [0x7a8aa5, 5],
+    spot: [0xe6edf7, 125],
+    table: [0x0c0d10, 0.55, 0.25],
+    rim: [0xbfc7d5, 0x15171a, 0.15],
+    rim2: [0x5a6270, 0x000000, 0.0],
+    backRing: [0x8a95a6, 0.12],
+    floor: 0x050506,
+    shell: { color: 0x1a1b20, metalness: 0.75, roughness: 0.32, emissive: 0x050506, emissiveIntensity: 0.2,
+             base: 0x08080a, accents: [0xd7dde8, 0xaab2bf, 0x8d95a3], bandEmissive: 0.25 },
+    glove: { leather: 0x2a2a2e, accents: [0xd7dde8, 0xaab2bf, 0x8d95a3] },
+    dust: [0xcbd5e1, 0.28, 0.04],
+    prizeGlow: { coin: 0xc7ced8, pearl: 0xf0f4fa, diamond: 0xd7e2f0 },
+    prizeLight: 8,
+    diamond: [0xdfe8f5, 0x9aa8bd],
+    voice: { pitch: 0.5, rate: 0.9 },
+    coversAuto: ['shells', 'shells', 'gloves'], prizesAuto: ['pearl', 'diamond', 'coin']
+  },
+  ballpark: {
+    label: 'Night Ballpark',
+    exposure: 0.86, fogColor: 0x060a07, fogDensity: 0.038,
+    bloom: [0.22, 0.4, 0.3],
+    hemi: [0x9ab0a8, 0x0a0d08, 0.34],
+    key: [0xfff0d0, 1.45],
+    pointA: [0xffc66b, 11], pointB: [0x5a8a4a, 8],
+    spot: [0xfff4dc, 175],
+    table: [0x1c2a1a, 0.88, 0.08],
+    rim: [0xbfa06a, 0x2a1f0a, 0.25],
+    rim2: [0xd9d2b0, 0x000000, 0.0],
+    backRing: [0x8a9a6a, 0.14],
+    floor: 0x060806,
+    shell: { color: 0x9a5a2a, metalness: 0.08, roughness: 0.8, emissive: 0x120a05, emissiveIntensity: 0.1,
+             base: 0x1a120b, accents: [0xe8d8b8, 0xd94a3a, 0x3a6ea5], bandEmissive: 0.15 },
+    glove: { leather: 0xa2612d, accents: [0xe8d8b8, 0xd94a3a, 0x3a6ea5] },
+    dust: [0xf5e6b0, 0.3, 0.045],
+    prizeGlow: { coin: 0xffd88a, pearl: 0xffe6ef, diamond: 0xcfe8ff },
+    prizeLight: 11,
+    diamond: [0xd9ecff, 0x6a9ac0],
+    voice: { pitch: 0.7, rate: 1.02 },
+    coversAuto: ['gloves', 'gloves', 'shells'], prizesAuto: ['coin', 'pearl', 'diamond']
+  },
+  moonlight: {
+    label: 'Moonlight',
+    exposure: 0.68, fogColor: 0x060912, fogDensity: 0.045,
+    bloom: [0.12, 0.3, 0.45],
+    hemi: [0x8aa0c8, 0x05060c, 0.3],
+    key: [0xbcd0ff, 1.0],
+    pointA: [0x4a6ad0, 7], pointB: [0x7a5ac0, 5],
+    spot: [0xcfdcff, 135],
+    table: [0x0a1020, 0.5, 0.3],
+    rim: [0x9fb4d8, 0x101828, 0.15],
+    rim2: [0x3a4a6a, 0x000000, 0.0],
+    backRing: [0x4a5a9a, 0.14],
+    floor: 0x05070c,
+    shell: { color: 0xb8c4d9, metalness: 0.85, roughness: 0.3, emissive: 0x101828, emissiveIntensity: 0.2,
+             base: 0x0a0e18, accents: [0xcfdcff, 0x9fb4d8, 0x7f94b8], bandEmissive: 0.3 },
+    glove: { leather: 0x4a3a2a, accents: [0xcfdcff, 0x9fb4d8, 0x7f94b8] },
+    dust: [0xcfdcff, 0.3, 0.04],
+    prizeGlow: { coin: 0xffe2a8, pearl: 0xeef2ff, diamond: 0xa8c8ff },
+    prizeLight: 9,
+    diamond: [0xbcd4ff, 0x5a7ac0],
+    voice: { pitch: 0.6, rate: 0.92 },
+    coversAuto: ['shells', 'shells', 'gloves'], prizesAuto: ['pearl', 'coin', 'diamond']
+  }
+};
+const SKIN_NAMES = Object.keys(SKINS);
+const COVER_NAMES = ['auto', 'shells', 'gloves'];
+const PRIZE_NAMES = ['auto', 'coin', 'pearl', 'diamond'];
+
+let currentSkin = SKINS[params.get('skin')] ? params.get('skin') : 'neon';
+let coverPref = COVER_NAMES.includes(params.get('covers')) ? params.get('covers') : 'auto';
+let prizePref = PRIZE_NAMES.includes(params.get('prize')) ? params.get('prize') : 'auto';
 
 // ---------------------------------------------------------------- scene
 const wrap = $('wrap');
@@ -137,7 +362,8 @@ composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
 // lights
-scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x120818, 0.55));
+const hemiLight = new THREE.HemisphereLight(0xbfd4ff, 0x120818, 0.55);
+scene.add(hemiLight);
 const key = new THREE.DirectionalLight(0xffe2b0, 2.2);
 key.position.set(3.5, 8, 5);
 key.castShadow = true;
@@ -166,46 +392,39 @@ table.position.y = -0.21;
 table.receiveShadow = true;
 scene.add(table);
 
-const rim = new THREE.Mesh(
-  new THREE.TorusGeometry(4.4, 0.055, 16, 128),
-  new THREE.MeshStandardMaterial({ color: 0xf6c453, metalness: 1, roughness: 0.2, emissive: 0x6b4200, emissiveIntensity: 0.7 })
-);
+const rimMat = new THREE.MeshStandardMaterial({ color: 0xf6c453, metalness: 1, roughness: 0.2, emissive: 0x6b4200, emissiveIntensity: 0.7 });
+const rim = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.055, 16, 128), rimMat);
 rim.rotation.x = Math.PI / 2;
 rim.position.y = 0.01;
 scene.add(rim);
 
-const rim2 = new THREE.Mesh(
-  new THREE.TorusGeometry(4.72, 0.03, 12, 128),
-  new THREE.MeshStandardMaterial({ color: 0x22d3ee, metalness: 1, roughness: 0.2, emissive: 0x0e7490, emissiveIntensity: 1.4 })
-);
+const rim2Mat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, metalness: 1, roughness: 0.2, emissive: 0x0e7490, emissiveIntensity: 1.4 });
+const rim2 = new THREE.Mesh(new THREE.TorusGeometry(4.72, 0.03, 12, 128), rim2Mat);
 rim2.rotation.x = Math.PI / 2;
 rim2.position.y = -0.12;
 scene.add(rim2);
 
 // glowing back ring for depth
-const backRing = new THREE.Mesh(
-  new THREE.TorusGeometry(5.6, 0.06, 12, 160),
-  new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.55 })
-);
+const backRingMat = new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.55 });
+const backRing = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.06, 12, 160), backRingMat);
 backRing.position.set(0, 2.6, -6.5);
 scene.add(backRing);
 
 // subtle floor grid / glow disc
-const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(9, 64),
-  new THREE.MeshStandardMaterial({ color: 0x0a0714, roughness: 0.9, metalness: 0.1 })
-);
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x0a0714, roughness: 0.9, metalness: 0.1 });
+const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), floorMat);
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.43;
 floor.receiveShadow = true;
 scene.add(floor);
 
-// ---------------------------------------------------------------- cups
+// ---------------------------------------------------------------- covers (shells / baseball gloves)
 function makeCup(accent) {
+  const cfg = SKINS[currentSkin].shell;
   const g = new THREE.Group();
   const gold = new THREE.MeshPhysicalMaterial({
-    color: 0xf6c453, metalness: 1.0, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.15,
-    emissive: 0x3b2400, emissiveIntensity: 0.35
+    color: cfg.color, metalness: cfg.metalness, roughness: cfg.roughness, clearcoat: 1.0, clearcoatRoughness: 0.15,
+    emissive: cfg.emissive, emissiveIntensity: cfg.emissiveIntensity
   });
   const profile = [
     [0.86, 0.0], [0.86, 0.12], [0.80, 0.35], [0.72, 0.85], [0.68, 1.15], [0.74, 1.25], [0.70, 1.27]
@@ -217,7 +436,7 @@ function makeCup(accent) {
 
   const band = new THREE.Mesh(
     new THREE.TorusGeometry(0.795, 0.045, 12, 64),
-    new THREE.MeshStandardMaterial({ color: accent, metalness: 0.9, roughness: 0.18, emissive: accent, emissiveIntensity: 0.75 })
+    new THREE.MeshStandardMaterial({ color: accent, metalness: 0.9, roughness: 0.18, emissive: accent, emissiveIntensity: cfg.bandEmissive })
   );
   band.rotation.x = Math.PI / 2;
   band.position.y = 0.38;
@@ -225,14 +444,14 @@ function makeCup(accent) {
 
   const knob = new THREE.Mesh(
     new THREE.SphereGeometry(0.11, 24, 16),
-    new THREE.MeshStandardMaterial({ color: accent, metalness: 1, roughness: 0.12, emissive: accent, emissiveIntensity: 0.9 })
+    new THREE.MeshStandardMaterial({ color: accent, metalness: 1, roughness: 0.12, emissive: accent, emissiveIntensity: cfg.bandEmissive })
   );
   knob.position.y = 1.34;
   g.add(knob);
 
   const base = new THREE.Mesh(
     new THREE.CylinderGeometry(0.9, 0.94, 0.08, 48),
-    new THREE.MeshStandardMaterial({ color: 0x1b102e, metalness: 0.6, roughness: 0.3 })
+    new THREE.MeshStandardMaterial({ color: cfg.base, metalness: 0.6, roughness: 0.3 })
   );
   base.position.y = -0.04;
   base.receiveShadow = true;
@@ -240,38 +459,168 @@ function makeCup(accent) {
   return g;
 }
 
-const accents = [0x22d3ee, 0xf472b6, 0x4ade80];
-const cups = [];
-for (let i = 0; i < 3; i++) {
-  const group = makeCup(accents[i]);
-  group.position.set(POS_X[i], TABLE_Y, 0);
-  scene.add(group);
-  cups.push({ group, cupId: i, posIndex: i, fromX: POS_X[i], toX: POS_X[i], animStart: 0, animDur: 0.4, lift: 0, targetLift: 0, arc: 0 });
+function makeGlove(accent) {
+  const cfg = SKINS[currentSkin].glove;
+  const g = new THREE.Group();
+  const leather = new THREE.MeshStandardMaterial({ color: cfg.leather, roughness: 0.8, metalness: 0.04 });
+  const leatherDark = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(cfg.leather).multiplyScalar(0.55), roughness: 0.86, metalness: 0.03
+  });
+  const trim = new THREE.MeshStandardMaterial({
+    color: accent, roughness: 0.55, metalness: 0.1, emissive: accent, emissiveIntensity: 0.08
+  });
+  const lace = new THREE.MeshStandardMaterial({ color: 0xf0e2c0, roughness: 0.7, metalness: 0.02 });
+
+  // palm
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.52, 28, 20), leather);
+  palm.scale.set(1.0, 1.06, 0.42);
+  palm.position.set(0, 0.52, 0);
+  palm.castShadow = true;
+  g.add(palm);
+
+  // four fingers
+  const fingerGeo = new THREE.CapsuleGeometry(0.125, 0.42, 8, 16);
+  const fxs = [-0.34, -0.12, 0.10, 0.32];
+  const frot = [-0.32, -0.11, 0.08, 0.28];
+  const fys = [0.86, 0.93, 0.94, 0.88];
+  for (let i = 0; i < 4; i++) {
+    const f = new THREE.Mesh(fingerGeo, leather);
+    f.position.set(fxs[i], fys[i], 0);
+    f.rotation.z = frot[i];
+    f.scale.set(1, 1, 0.72);
+    f.castShadow = true;
+    g.add(f);
+  }
+
+  // thumb
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.34, 8, 16), leather);
+  thumb.position.set(-0.52, 0.58, 0.02);
+  thumb.rotation.z = 0.95;
+  thumb.scale.set(1, 1, 0.72);
+  thumb.castShadow = true;
+  g.add(thumb);
+
+  // webbing between thumb and fingers
+  const web = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), leatherDark);
+  web.scale.set(0.9, 0.7, 0.3);
+  web.position.set(-0.36, 0.72, 0);
+  g.add(web);
+
+  // wrist cuff
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.44, 0.20, 32), trim);
+  cuff.position.set(0, 0.12, 0);
+  g.add(cuff);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.40, 0.035, 10, 40), trim);
+  band.rotation.x = Math.PI / 2;
+  band.position.set(0, 0.23, 0);
+  g.add(band);
+
+  // laces across the palm
+  for (let i = 0; i < 3; i++) {
+    const l = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 8, 20), lace);
+    l.rotation.x = Math.PI / 2;
+    l.position.set(-0.12 + i * 0.14, 0.64 + i * 0.09, 0.24);
+    l.scale.set(1, 1.4, 1);
+    g.add(l);
+  }
+
+  // base shadow disc
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.80, 0.06, 40),
+    new THREE.MeshStandardMaterial({ color: 0x120d08, roughness: 0.85 }));
+  base.position.y = -0.03;
+  base.receiveShadow = true;
+  g.add(base);
+  return g;
 }
 
-// ---------------------------------------------------------------- gem prize
-const gemGroup = new THREE.Group();
-const gemMat = new THREE.MeshStandardMaterial({
-  color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 2.6, metalness: 0.5, roughness: 0.12,
-  transparent: true, opacity: 0.95
-});
-const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), gemMat);
-gem.castShadow = true;
-gemGroup.add(gem);
-const gemLight = new THREE.PointLight(0x67e8f9, 14, 5, 2);
-gemGroup.add(gemLight);
-gemGroup.position.set(0, 0.3, 0);
-gemGroup.visible = false;
-scene.add(gemGroup);
+const cups = [];
+let currentCovers = null;
+let currentPrize = null;
 
-// soft glow sprite behind the gem
+function rebuildCovers() {
+  const prev = cups.length
+    ? cups.map(c => ({ cupId: c.cupId, posIndex: c.posIndex }))
+    : [0, 1, 2].map(i => ({ cupId: i, posIndex: i }));
+  for (const c of cups) {
+    scene.remove(c.group);
+    c.group.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
+        else o.material.dispose();
+      }
+    });
+  }
+  cups.length = 0;
+  const theme = SKINS[currentSkin];
+  const accents = currentCovers === 'gloves' ? theme.glove.accents : theme.shell.accents;
+  for (const p of prev) {
+    const group = currentCovers === 'gloves' ? makeGlove(accents[p.cupId]) : makeCup(accents[p.cupId]);
+    group.position.set(POS_X[p.posIndex], TABLE_Y, 0);
+    scene.add(group);
+    cups.push({
+      group, cupId: p.cupId, posIndex: p.posIndex,
+      fromX: POS_X[p.posIndex], toX: POS_X[p.posIndex],
+      animStart: 0, animDur: 0.4, lift: 0, targetLift: 0, arc: 0
+    });
+  }
+}
+
+// ---------------------------------------------------------------- prize (diamond / coin / pearl)
+const prizeGroup = new THREE.Group();
+
+// diamond
+const diamondMat = new THREE.MeshPhysicalMaterial({
+  color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 2.6, metalness: 0.5, roughness: 0.12,
+  transparent: true, opacity: 0.95, clearcoat: 1.0
+});
+const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), diamondMat);
+diamond.castShadow = true;
+prizeGroup.add(diamond);
+
+// coin
+const coinGroup = new THREE.Group();
+const coinMat = new THREE.MeshStandardMaterial({
+  color: 0xffc94a, metalness: 1.0, roughness: 0.2, emissive: 0x6b4200, emissiveIntensity: 0.5
+});
+const coinCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.07, 40), coinMat);
+coinCyl.rotation.x = Math.PI / 2;
+coinCyl.castShadow = true;
+coinGroup.add(coinCyl);
+const coinRing = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 12, 40),
+  new THREE.MeshStandardMaterial({ color: 0xffe08a, metalness: 1, roughness: 0.15, emissive: 0x7a5200, emissiveIntensity: 0.6 }));
+coinGroup.add(coinRing);
+const coinInner = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.085, 32),
+  new THREE.MeshStandardMaterial({ color: 0xffe9a8, metalness: 1, roughness: 0.14, emissive: 0x7a5200, emissiveIntensity: 0.5 }));
+coinInner.rotation.x = Math.PI / 2;
+coinGroup.add(coinInner);
+const coinStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0),
+  new THREE.MeshStandardMaterial({ color: 0xfff3b0, metalness: 1, roughness: 0.1, emissive: 0x8a6000, emissiveIntensity: 0.8 }));
+coinStar.rotation.x = Math.PI / 2;
+coinStar.position.z = 0.055;
+coinGroup.add(coinStar);
+prizeGroup.add(coinGroup);
+
+// pearl
+const pearlMat = new THREE.MeshPhysicalMaterial({
+  color: 0xfff2f7, roughness: 0.08, metalness: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.05,
+  iridescence: 1.0, iridescenceIOR: 1.7, sheen: 1.0, sheenColor: new THREE.Color(0xffd6ea)
+});
+const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.32, 48, 32), pearlMat);
+pearl.castShadow = true;
+prizeGroup.add(pearl);
+
+const prizeLight = new THREE.PointLight(0x67e8f9, 14, 5, 2);
+prizeGroup.add(prizeLight);
+
+// soft glow sprite behind the prize
 function makeGlowTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
   g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.25, 'rgba(103,232,249,0.75)');
-  g.addColorStop(1, 'rgba(103,232,249,0)');
+  g.addColorStop(0.25, 'rgba(255,255,255,0.65)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(c);
 }
@@ -279,7 +628,44 @@ const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
   map: makeGlowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.85
 }));
 glowSprite.scale.set(2.4, 2.4, 1);
-gemGroup.add(glowSprite);
+prizeGroup.add(glowSprite);
+
+prizeGroup.position.set(0, 0.3, 0);
+prizeGroup.visible = false;
+scene.add(prizeGroup);
+
+function updatePrizeLook() {
+  const theme = SKINS[currentSkin];
+  const glow = theme.prizeGlow[currentPrize] || 0x67e8f9;
+  diamond.visible = currentPrize === 'diamond';
+  coinGroup.visible = currentPrize === 'coin';
+  pearl.visible = currentPrize === 'pearl';
+  const dc = theme.diamond || [0x67e8f9, 0x22d3ee];
+  diamondMat.color.setHex(dc[0]);
+  diamondMat.emissive.setHex(dc[1]);
+  glowSprite.material.color.setHex(glow);
+  prizeLight.color.setHex(glow);
+  prizeLight.intensity = theme.prizeLight || 14;
+}
+
+function applyLook(round, force) {
+  const theme = SKINS[currentSkin];
+  const r = Math.max(1, round || 1);
+  const wantCovers = coverPref === 'auto'
+    ? theme.coversAuto[(r - 1) % theme.coversAuto.length]
+    : coverPref;
+  const wantPrize = prizePref === 'auto'
+    ? theme.prizesAuto[(r - 1) % theme.prizesAuto.length]
+    : prizePref;
+  if (force || wantCovers !== currentCovers) {
+    currentCovers = wantCovers;
+    rebuildCovers();
+  }
+  if (force || wantPrize !== currentPrize) {
+    currentPrize = wantPrize;
+    updatePrizeLook();
+  }
+}
 
 // ---------------------------------------------------------------- floating dust
 const DUST = 180;
@@ -332,6 +718,239 @@ function burstConfetti(x) {
   confGeo.attributes.position.needsUpdate = true;
 }
 
+// ---------------------------------------------------------------- audio (WebAudio SFX + speech-synthesis dealer voice)
+const SoundFX = {
+  enabled: params.get('audio') !== '0',
+  ctx: null,
+  ensure() {
+    try {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        this.ctx = new AC();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    } catch (e) { return null; }
+  },
+  tone(freq, start, dur, type, gain, slideTo) {
+    if (!this.enabled) return;
+    const ctx = this.ensure();
+    if (!ctx) return;
+    try {
+      const t0 = ctx.currentTime + start;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain || 0.05, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.03);
+    } catch (e) {}
+  },
+  tick() { this.tone(190, 0, 0.06, 'triangle', 0.035, 120); },
+  reveal() { this.tone(523.25, 0, 0.16, 'sine', 0.06); this.tone(783.99, 0.09, 0.22, 'sine', 0.05); },
+  whoosh() { this.tone(140, 0, 0.28, 'sawtooth', 0.022, 320); },
+  guess() { this.tone(440, 0, 0.08, 'triangle', 0.05); this.tone(660, 0.07, 0.10, 'triangle', 0.04); },
+  win() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, i * 0.10, 0.28, 'triangle', 0.07)); },
+  lose() { [330, 277.18, 220].forEach((f, i) => this.tone(f, i * 0.14, 0.30, 'triangle', 0.055)); },
+  speak(text, voiceCfg) {
+    if (!this.enabled || !text || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const cfg = voiceCfg || {};
+      u.pitch = cfg.pitch !== undefined ? cfg.pitch : 0.4;
+      u.rate = cfg.rate !== undefined ? cfg.rate : 0.85;
+      u.volume = 0.95;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const en = voices.filter(v => /^en/i.test(v.lang));
+      const male = en.find(v => /(david|guy|alex|daniel|george|male|mark|james)/i.test(v.name));
+      if (male) u.voice = male; else if (en.length) u.voice = en[0];
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+};
+
+// role-play lines per skin (also spoken by the dealer voice when audio is on)
+const FLAVOR = {
+  neon: {
+    face: '🎁',
+    reveal: 'The prize is under one of these cups…',
+    shuffle: 'Keep your eyes on it…',
+    guessing: 'Pick the cup hiding the prize!',
+    win: (lr) => `${lr.user || 'Someone'} found it! +${lr.points || 0} pts`,
+    lose: 'Better luck next round!'
+  },
+  backalley: {
+    face: '🎩',
+    reveal: "Heh... watch the shell, friend. One of these has your money.",
+    shuffle: "Eyes on the prize, pal. Don't blink now.",
+    guessing: "Where'd it go? Go on — type 1, 2, or 3.",
+    win: (lr) => `Well I'll be... ${lr.user || 'Somebody'} got it. Take your winnings.`,
+    lose: "Ooh, tough break. The house wins this one, pal."
+  },
+  noir: {
+    face: '🕵️',
+    reveal: 'The pearl never left the table, detective. Watch closely.',
+    shuffle: 'Shadows move. Follow the one that matters.',
+    guessing: 'Three cups. One secret. Type 1, 2 or 3.',
+    win: (lr) => `${lr.user || 'The detective'} cracked it. +${lr.points || 0} pts.`,
+    lose: 'The night keeps its secrets... this time.'
+  },
+  ballpark: {
+    face: '⚾',
+    reveal: "Program's got the prize under one of these gloves. Keep your eye on the ball!",
+    shuffle: "Here comes the wind-up... gloves are moving!",
+    guessing: "Bottom of the round: call it! Type 1, 2 or 3.",
+    win: (lr) => `Home run! ${lr.user || 'The batter'} called it. +${lr.points || 0} pts!`,
+    lose: "Strike three! The gloves fooled you that time."
+  },
+  moonlight: {
+    face: '🌙',
+    reveal: 'A small light rests beneath one of these covers...',
+    shuffle: 'Follow the glow through the dark.',
+    guessing: 'Which one hides the light? Type 1, 2 or 3.',
+    win: (lr) => `${lr.user || 'Someone'} caught the light! +${lr.points || 0} pts`,
+    lose: 'The light slips away... try again.'
+  }
+};
+
+function flavorLine(skin, phase, s) {
+  const F = FLAVOR[skin] || FLAVOR.neon;
+  if (phase === 'result') {
+    const lr = (s && s.last_result) || {};
+    return lr.winner ? F.win(lr) : F.lose;
+  }
+  if (phase === 'reveal') return F.reveal;
+  if (phase === 'shuffle') return F.shuffle;
+  if (phase === 'guessing') return F.guessing;
+  return 'Type 1, 2 or 3 in chat';
+}
+
+let lastSpeechAt = 0;
+function handleAudio(prev, state) {
+  const prevPhase = prev ? prev.phase : '';
+  if (state.phase === prevPhase) {
+    if (state.phase === 'shuffle' && prev && state.swap_index !== prev.swap_index) SoundFX.tick();
+    return;
+  }
+  if (state.phase === 'reveal') SoundFX.reveal();
+  else if (state.phase === 'shuffle') SoundFX.whoosh();
+  else if (state.phase === 'guessing') SoundFX.guess();
+  else if (state.phase === 'result') {
+    const won = state.last_result ? state.last_result.winner : state.winner;
+    if (won) SoundFX.win(); else SoundFX.lose();
+  } else return;
+  const line = flavorLine(currentSkin, state.phase, state);
+  const now = performance.now();
+  if (line && now - lastSpeechAt > 700) {
+    lastSpeechAt = now;
+    SoundFX.speak(line, SKINS[currentSkin].voice);
+  }
+}
+
+// ---------------------------------------------------------------- skin switching
+function updateSkinbar() {
+  document.querySelectorAll('#skinbar [data-skin]').forEach(b => b.classList.toggle('on', b.dataset.skin === currentSkin));
+  document.querySelectorAll('#skinbar [data-covers]').forEach(b => b.classList.toggle('on', b.dataset.covers === coverPref));
+  document.querySelectorAll('#skinbar [data-prize]').forEach(b => b.classList.toggle('on', b.dataset.prize === prizePref));
+  const ab = $('audiobtn');
+  if (ab) {
+    ab.textContent = SoundFX.enabled ? '🔊' : '🔇';
+    ab.title = SoundFX.enabled ? 'Sound on — click to mute (M)' : 'Sound off — click to unmute (M)';
+  }
+}
+
+function applySkin(name) {
+  if (!SKINS[name]) name = 'neon';
+  currentSkin = name;
+  const t = SKINS[name];
+  document.body.classList.remove(...SKIN_NAMES.map(n => 'skin-' + n));
+  document.body.classList.add('skin-' + name);
+
+  renderer.toneMappingExposure = t.exposure;
+  scene.fog.color.setHex(t.fogColor);
+  scene.fog.density = t.fogDensity;
+  bloom.strength = t.bloom[0];
+  bloom.radius = t.bloom[1];
+  bloom.threshold = t.bloom[2];
+
+  hemiLight.color.setHex(t.hemi[0]);
+  hemiLight.groundColor.setHex(t.hemi[1]);
+  hemiLight.intensity = t.hemi[2];
+  key.color.setHex(t.key[0]);
+  key.intensity = t.key[1];
+  magenta.color.setHex(t.pointA[0]);
+  magenta.intensity = t.pointA[1];
+  cyan.color.setHex(t.pointB[0]);
+  cyan.intensity = t.pointB[1];
+  topSpot.color.setHex(t.spot[0]);
+  topSpot.intensity = t.spot[1];
+
+  tableMat.color.setHex(t.table[0]);
+  tableMat.roughness = t.table[1];
+  tableMat.metalness = t.table[2];
+  rimMat.color.setHex(t.rim[0]);
+  rimMat.emissive.setHex(t.rim[1]);
+  rimMat.emissiveIntensity = t.rim[2];
+  rim2Mat.color.setHex(t.rim2[0]);
+  rim2Mat.emissive.setHex(t.rim2[1]);
+  rim2Mat.emissiveIntensity = t.rim2[2];
+  backRingMat.color.setHex(t.backRing[0]);
+  backRingMat.opacity = t.backRing[1];
+  floorMat.color.setHex(t.floor);
+  dustMat.color.setHex(t.dust[0]);
+  dustMat.opacity = t.dust[1];
+  dustMat.size = t.dust[2];
+
+  applyLook(current ? current.round : 1, true);
+  updateSkinbar();
+}
+
+function setSkin(name) {
+  if (!SKINS[name]) return;
+  applySkin(name);
+}
+
+function setCovers(pref) {
+  if (!COVER_NAMES.includes(pref)) return;
+  coverPref = pref;
+  applyLook(current ? current.round : 1, true);
+  updateSkinbar();
+}
+
+function setPrize(pref) {
+  if (!PRIZE_NAMES.includes(pref)) return;
+  prizePref = pref;
+  applyLook(current ? current.round : 1, true);
+  updateSkinbar();
+}
+
+function setAudio(on) {
+  SoundFX.enabled = !!on;
+  if (SoundFX.enabled) SoundFX.ensure();
+  updateSkinbar();
+}
+
+function setConfig(cfg) {
+  if (!cfg) return;
+  if (cfg.audio !== undefined) SoundFX.enabled = !!cfg.audio;
+  if (cfg.covers !== undefined && COVER_NAMES.includes(cfg.covers)) coverPref = cfg.covers;
+  if (cfg.prize !== undefined && PRIZE_NAMES.includes(cfg.prize)) prizePref = cfg.prize;
+  if (cfg.skin !== undefined && SKINS[cfg.skin]) currentSkin = cfg.skin;
+  applySkin(currentSkin);
+  if (SoundFX.enabled) SoundFX.ensure();
+}
+
+function getConfig() {
+  return { skin: currentSkin, covers: coverPref, prize: prizePref, audio: SoundFX.enabled };
+}
+
 // ---------------------------------------------------------------- state
 let current = null;
 let stateStart = performance.now();
@@ -362,7 +981,10 @@ function applyState(raw) {
   const now = performance.now();
   stateStart = now;
 
-  // update cup targets
+  // pick the covers / prize variant for this round (auto = themed rotation)
+  applyLook(state.round || 1, false);
+
+  // update cover targets
   for (const cup of cups) {
     const newPos = cupPosition(state, cup.cupId);
     const newX = POS_X[newPos];
@@ -405,13 +1027,9 @@ function applyState(raw) {
     }
   }
 
-  // gem visibility
-  const showGem = phase === 'reveal' || phase === 'result' || state.hint;
-  const gemPos = phase === 'reveal' ? prizePos
-    : (phase === 'result' && state.last_result && !state.last_result.winner && state.last_result.guessed !== null)
-      ? state.last_result.guessed
-      : prizePos;
-  gemGroup.visible = showGem;
+  // prize visibility
+  const showPrize = phase === 'reveal' || phase === 'result' || state.hint;
+  prizeGroup.visible = showPrize;
 
   // HUD
   updateHud(state);
@@ -422,6 +1040,9 @@ function applyState(raw) {
   }
   if (phase !== 'result') lastPrizePos = null;
   else lastPrizePos = prizePos;
+
+  handleAudio(prev, state);
+
   if (phase !== lastPhase) {
     lastPhase = phase;
     const b = $('banner');
@@ -457,7 +1078,6 @@ function updateHud(s) {
 
   if (s.phase === 'guessing') {
     banner.textContent = 'TYPE 1 · 2 · or 3 IN CHAT';
-    sub.textContent = 'Pick the cup hiding the prize!';
     timerwrap.classList.add('on');
     const total = 10;
     timer.style.width = Math.max(0, Math.min(100, 100 * (s.time_left || 0) / total)) + '%';
@@ -465,24 +1085,23 @@ function updateHud(s) {
     const lr = s.last_result || {};
     const ans = (s.prize_pos !== undefined ? s.prize_pos : 0) + 1;
     banner.textContent = lr.winner ? `CUP ${ans} WINS!` : `IT WAS CUP ${ans}`;
-    sub.textContent = lr.winner
-      ? `${lr.user || 'Someone'} found it! +${lr.points || 0} pts`
-      : 'Better luck next round!';
     timerwrap.classList.remove('on');
     timer.style.width = '0%';
   } else if (s.phase === 'shuffle') {
     banner.textContent = 'FOLLOW THE PRIZE';
-    sub.textContent = 'Keep your eyes on it…';
     timerwrap.classList.remove('on');
   } else if (s.phase === 'reveal') {
     banner.textContent = 'WATCH THE PRIZE';
-    sub.textContent = 'The prize is under one of these cups…';
     timerwrap.classList.remove('on');
   } else {
     banner.textContent = 'SHELL GAME';
-    sub.textContent = 'Type 1, 2 or 3 in chat';
     timerwrap.classList.remove('on');
   }
+
+  const line = flavorLine(currentSkin, s.phase, s);
+  sub.textContent = line;
+  $('dealersay').textContent = line;
+  $('dealerface').textContent = (FLAVOR[currentSkin] || FLAVOR.neon).face || '🎩';
   $('msg').textContent = s.message || '';
 }
 
@@ -495,7 +1114,7 @@ function animate(now) {
   last = now;
   const t = now / 1000;
 
-  // cups
+  // covers
   for (const cup of cups) {
     let x;
     let arc = 0;
@@ -515,23 +1134,29 @@ function animate(now) {
     cup.group.rotation.y = Math.sin(t * 0.8 + cup.cupId * 1.3) * 0.04;
   }
 
-  // gem
-  if (gemGroup.visible && current) {
+  // prize
+  if (prizeGroup.visible && current) {
     const prizePos = current.cup_at ? current.cup_at.indexOf(current.prize_cup) : 0;
-    let gx = POS_X[prizePos];
-    if (current.phase === 'result' && current.last_result && !current.last_result.winner && current.last_result.guessed !== null) {
-      // first the empty guessed cup lifts; the gem stays under the prize cup
-      gx = POS_X[prizePos];
-    }
-    gemGroup.position.x += (gx - gemGroup.position.x) * Math.min(1, dt * 8);
-    gemGroup.position.y = 0.42 + Math.sin(t * 3.2) * 0.08 + (current.phase === 'result' ? 0.75 : 0.25);
-    gem.rotation.y = t * 1.8;
-    gem.rotation.x = Math.sin(t * 1.2) * 0.25;
+    const gx = POS_X[prizePos];
+    prizeGroup.position.x += (gx - prizeGroup.position.x) * Math.min(1, dt * 8);
+    prizeGroup.position.y = 0.42 + Math.sin(t * 3.2) * 0.08 + (current.phase === 'result' ? 0.75 : 0.25);
     const pulse = 1 + Math.sin(t * 4.5) * 0.08;
-    gem.scale.set(pulse, pulse, pulse);
-    gemLight.intensity = 12 + Math.sin(t * 5) * 4;
+    if (currentPrize === 'coin') {
+      coinGroup.rotation.y = t * 2.4;
+      coinGroup.rotation.x = Math.sin(t * 1.5) * 0.12;
+      coinGroup.scale.setScalar(pulse);
+    } else if (currentPrize === 'pearl') {
+      pearl.rotation.y = t * 0.9;
+      pearl.scale.setScalar(pulse);
+    } else {
+      diamond.rotation.y = t * 1.8;
+      diamond.rotation.x = Math.sin(t * 1.2) * 0.25;
+      diamond.scale.setScalar(pulse);
+    }
+    const baseLight = SKINS[currentSkin].prizeLight || 14;
+    prizeLight.intensity = baseLight + Math.sin(t * 5) * baseLight * 0.28;
   } else {
-    gemGroup.position.y = 0.2;
+    prizeGroup.position.y = 0.2;
   }
 
   // dust drift
@@ -568,7 +1193,7 @@ function animate(now) {
 
   // background ring pulse
   backRing.rotation.z = t * 0.25;
-  backRing.material.opacity = 0.45 + Math.sin(t * 1.4) * 0.15;
+  backRingMat.opacity = Math.max(0.04, SKINS[currentSkin].backRing[1] * (0.75 + Math.sin(t * 1.4) * 0.25));
 
   composer.render();
 }
@@ -584,6 +1209,7 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
+applySkin(currentSkin);
 applyState(DEFAULT_STATE);
 requestAnimationFrame(animate);
 
@@ -599,13 +1225,22 @@ document.querySelectorAll('#controls button').forEach((b) => {
 });
 window.addEventListener('keydown', (e) => {
   if (e.key === '1' || e.key === '2' || e.key === '3') guess(parseInt(e.key, 10) - 1);
+  if (e.key === 'm' || e.key === 'M') setAudio(!SoundFX.enabled);
 });
+window.addEventListener('pointerdown', () => { if (SoundFX.enabled) SoundFX.ensure(); });
+document.querySelectorAll('#skinbar [data-skin]').forEach(b => b.addEventListener('click', () => setSkin(b.dataset.skin)));
+document.querySelectorAll('#skinbar [data-covers]').forEach(b => b.addEventListener('click', () => setCovers(b.dataset.covers)));
+document.querySelectorAll('#skinbar [data-prize]').forEach(b => b.addEventListener('click', () => setPrize(b.dataset.prize)));
+$('audiobtn').addEventListener('click', () => setAudio(!SoundFX.enabled));
 
 window.ShellGame = {
   applyState,
   getState: () => current,
   guess,
-  startDemo: () => startDemo()
+  startDemo: () => startDemo(),
+  setSkin, setCovers, setPrize, setAudio, setConfig, getConfig,
+  getLook: () => ({ skin: currentSkin, covers: currentCovers, prize: currentPrize, cupCount: cups.length }),
+  unlockAudio: () => SoundFX.ensure()
 };
 
 // ---------------------------------------------------------------- mode: embed / websocket / demo
@@ -708,11 +1343,14 @@ function connectWs() {
   ws.onerror = () => { try { ws.close(); } catch (e) {} };
 }
 
+window.addEventListener('message', (ev) => {
+  const d = ev.data;
+  if (!d) return;
+  if (d.type === 'shellstate' && d.state) applyState(d.state);
+  else if (d.type === 'shellconfig' && d.config) setConfig(d.config);
+});
+
 if (EMBED) {
-  window.addEventListener('message', (ev) => {
-    const d = ev.data;
-    if (d && d.type === 'shellstate' && d.state) applyState(d.state);
-  });
   $('msg').textContent = '';
 } else if (demoMode) {
   startDemo();

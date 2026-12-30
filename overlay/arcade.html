@@ -365,8 +365,8 @@ python -m venv .venv
   <article class="gamecard" id="shellgame" style="--accent: var(--emerald)">
     <div class="ghead">
       <div class="gtitlerow"><h2>🥤 Shell Game</h2><span class="gkey">--game shellgame</span></div>
-      <p class="gdesc">3D cup shuffle. The prize cup is revealed, the cups shuffle, then viewers type <code>1</code>, <code>2</code> or <code>3</code> in chat to guess where the prize is. Rendered with Three.js 0.170.</p>
-      <div class="gstats"><span class="a">Chat 1 / 2 / 3</span><span>Gifts flash the prize</span><span>Likes = bonus</span><span>3D overlay</span></div>
+      <p class="gdesc">3D cover shuffle with 5 skins. Pick a skin, covers (shells or baseball gloves) and prize (coin, pearl or diamond) right above the demo. Rendered with Three.js 0.170.</p>
+      <div class="gstats"><span class="a">Chat 1 / 2 / 3</span><span>5 skins</span><span>Shells or gloves</span><span>Coin / pearl / diamond</span><span>Dealer voice + SFX</span></div>
     </div>
     <div class="demowrap">
       <div class="demoframe">
@@ -382,9 +382,12 @@ python -m venv .venv
         <h3>What the demo shows</h3>
         <ul>
           <li>Round flow: <b>reveal</b> 2 s → <b>shuffle</b> 10 swaps × 0.45 s → <b>guessing</b> 10 s → <b>result</b> 4 s → next round.</li>
+          <li><b>Skins:</b> Neon Arcade (bright, default), Back Alley 🎩 (dim, shady dealer voice), Midnight Noir 🕵️ (near-monochrome, very dim), Night Ballpark ⚾ (dim stadium), Moonlight 🌙 (soft blue night).</li>
+          <li><b>Covers:</b> Shells or 3D baseball gloves (or Auto, which rotates per round). <b>Prize:</b> Coin, Pearl or Diamond (or Auto).</li>
           <li>Guesses accepted as <code>1</code>/<code>2</code>/<code>3</code>, <code>left</code>/<code>middle</code>/<code>right</code>, <code>a</code>/<code>b</code>/<code>c</code> or <code>cup 2</code>; one guess per viewer per round.</li>
-          <li>Scoring: 100 base + speed bonus (up to +20) + like bonus (+1 per 5 round likes, max +10). Gifts flash the prize gem for 1.6 s.</li>
-          <li>The 3D view is <code>overlay/shell_game.html</code>; in the demo the outer overlay sends it state by <code>postMessage</code>, exactly as the hosted overlay does.</li>
+          <li>Scoring: 100 base + speed bonus (up to +20) + like bonus (+1 per 5 round likes, max +10). Gifts flash the prize for 1.6 s.</li>
+          <li><b>Audio:</b> WebAudio SFX for reveal / shuffle ticks / guess / win / lose, plus a role-play dealer voice via speech synthesis (Back Alley is a 🎩 shady guy; Noir is a 🕵️ detective; Ballpark is an ⚾ announcer). Use the Sound button or key <b>M</b>; browsers may need one click before sound starts.</li>
+          <li>The 3D view is <code>overlay/shell_game.html</code>; the outer overlay sends it state by <code>postMessage</code>, exactly as the hosted overlay does.</li>
         </ul>
       </div>
       <div class="col">
@@ -393,8 +396,9 @@ python -m venv .venv
         <ul>
           <li><b>Real inputs:</b> chat cup guesses; likes fill TOP LIKERS and the round like bonus; gifts flash the prize cup and add to TOP GIFTERS.</li>
           <li><b>Chat commands:</b> <span class="kbd">!q</span>, <span class="kbd">!top</span>, <span class="kbd">!likes</span>, <span class="kbd">!scoreboard</span>; host only: <span class="kbd">!skip</span> (jump to reveal), <span class="kbd">!new</span>, <span class="kbd">!rounds N</span>.</li>
-          <li><b>Standalone 3D view:</b> <code>http://localhost:8000/shell_game.html?ws=8765</code> follows the bridge; <code>http://localhost:8000/shell_game.html?demo=1&amp;bg=dark</code> is a local 3D-only demo.</li>
-          <li><b>Hosting difference:</b> uses <code>ShellGame</code> in <code>games_extra.py</code> and <code>overlay/shell_game.html</code> (Three.js 0.170 loaded from CDN via importmap, procedural models only - no external images/models).</li>
+          <li><b>Pick a skin for OBS:</b> open <code>http://localhost:8000/?skin=backalley&amp;covers=gloves&amp;prize=coin</code> (add <code>shellopts=1</code> to show the chooser on stream, <code>audio=0</code> to mute). The outer overlay forwards these to the 3D view; changes made in the chooser apply live.</li>
+          <li><b>Standalone 3D view:</b> <code>http://localhost:8000/shell_game.html?ws=8765&amp;skin=noir</code> follows the bridge; <code>http://localhost:8000/shell_game.html?demo=1&amp;bg=dark&amp;skin=ballpark&amp;covers=gloves&amp;prize=coin</code> is a local 3D-only demo.</li>
+          <li><b>Hosting difference:</b> uses <code>ShellGame</code> in <code>games_extra.py</code> and <code>overlay/shell_game.html</code> (Three.js 0.170 loaded from CDN via importmap, procedural models only - no external images/models or audio files; all sound is synthesized in the browser).</li>
         </ul>
       </div>
     </div>

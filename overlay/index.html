@@ -41,8 +41,17 @@
   .sec { margin-top:1.4vh; color:#f9a8d4; font-size:clamp(11px, 1.5vh, 16px); letter-spacing:2px; font-weight:700; }
 
   /* 3D shell game iframe (center column) */
-  #shell { width:100%; height:min(74vh, 1040px); min-height:320px; }
-  #shellframe { width:100%; height:100%; border:0; border-radius:18px; background:transparent; display:block; }
+  #shell { width:100%; height:min(74vh, 1040px); min-height:320px; display:flex; flex-direction:column; gap:6px; }
+  #shellframe { flex:1; width:100%; min-height:0; border:0; border-radius:18px; background:transparent; display:block; }
+  #shellopts { display:none; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px;
+                pointer-events:auto; background:#000a; border:1px solid #ffffff22; border-radius:999px;
+                padding:4px 10px; font-size:clamp(10px,1.45vh,15px); color:#cbd5e1; }
+  body.show-shellopts #shellopts { display:flex; }
+  #shellopts label { display:inline-flex; align-items:center; gap:4px; font-weight:700; white-space:nowrap; }
+  #shellopts select, #shellopts button { background:#0b1220; color:#e2e8f0; border:1px solid #ffffff33;
+                border-radius:999px; padding:2px 8px; font-weight:700; font-size:inherit; cursor:pointer; }
+  #shellopts button:hover { border-color:#e0b070; color:#fff; }
+  #shellopts .shellhint { color:#94a3b8; font-size:0.9em; }
 
   /* chess board scales with the viewport */
   #cboardwrap { position:relative; width:max-content; margin:0 auto 10px; }
@@ -199,7 +208,34 @@
       <div id="notation" style="display:none"></div>
     </div>
     <div id="shell" style="display:none">
-      <iframe id="shellframe" src="shell_game.html?embed=1&bg=0" title="Shell Game"></iframe>
+      <div id="shellopts">
+        <label>Skin
+          <select id="shellskin">
+            <option value="neon">Neon Arcade</option>
+            <option value="backalley">Back Alley 🎩</option>
+            <option value="noir">Midnight Noir 🕵️</option>
+            <option value="ballpark">Night Ballpark ⚾</option>
+            <option value="moonlight">Moonlight 🌙</option>
+          </select>
+        </label>
+        <label>Covers
+          <select id="shellcovers">
+            <option value="auto">Auto</option>
+            <option value="shells">Shells</option>
+            <option value="gloves">Baseball gloves</option>
+          </select>
+        </label>
+        <label>Prize
+          <select id="shellprize">
+            <option value="auto">Auto</option>
+            <option value="coin">Coin</option>
+            <option value="pearl">Pearl</option>
+            <option value="diamond">Diamond</option>
+          </select>
+        </label>
+        <button id="shellaudio" type="button">🔊 Sound</button>
+      </div>
+      <iframe id="shellframe" title="Shell Game"></iframe>
     </div>
   </div>
   <div id="left">
@@ -260,6 +296,45 @@
   const demoParam = params.get('demo');
   const demoMode = demoParam !== null && demoParam !== '0';
   let currentDemoGame = (demoParam && demoParam !== '1') ? demoParam : 'trivia';
+
+  // Shell Game skins / covers / prize options (shown in demo mode or with ?shellopts=1)
+  if (demoMode || params.get('shellopts') === '1') document.body.classList.add('show-shellopts');
+  const shellConfig = {
+    skin: ['neon', 'backalley', 'noir', 'ballpark', 'moonlight'].includes(params.get('skin')) ? params.get('skin') : 'neon',
+    covers: ['auto', 'shells', 'gloves'].includes(params.get('covers')) ? params.get('covers') : 'auto',
+    prize: ['auto', 'coin', 'pearl', 'diamond'].includes(params.get('prize')) ? params.get('prize') : 'auto',
+    audio: params.get('audio') !== '0'
+  };
+  $('shellskin').value = shellConfig.skin;
+  $('shellcovers').value = shellConfig.covers;
+  $('shellprize').value = shellConfig.prize;
+  $('shellaudio').textContent = shellConfig.audio ? '🔊 Sound' : '🔇 Muted';
+  {
+    const sq = new URLSearchParams({ embed: '1', bg: '0' });
+    for (const k of ['skin', 'covers', 'prize']) sq.set(k, shellConfig[k]);
+    sq.set('audio', shellConfig.audio ? '1' : '0');
+    if (params.get('skinui') === '1') sq.set('skinui', '1');
+    $('shellframe').src = 'shell_game.html?' + sq.toString();
+  }
+  function sendShellConfig() {
+    const f = $('shellframe');
+    if (!f || !f.contentWindow) return;
+    if (f.contentWindow.ShellGame && f.contentWindow.ShellGame.setConfig) {
+      f.contentWindow.ShellGame.setConfig(shellConfig);
+      if (shellConfig.audio) f.contentWindow.ShellGame.unlockAudio();
+    } else {
+      f.contentWindow.postMessage({ type: 'shellconfig', config: shellConfig }, '*');
+    }
+  }
+  function setShellOption(key, val) {
+    shellConfig[key] = val;
+    $('shellaudio').textContent = shellConfig.audio ? '🔊 Sound' : '🔇 Muted';
+    sendShellConfig();
+  }
+  $('shellskin').addEventListener('change', (e) => setShellOption('skin', e.target.value));
+  $('shellcovers').addEventListener('change', (e) => setShellOption('covers', e.target.value));
+  $('shellprize').addEventListener('change', (e) => setShellOption('prize', e.target.value));
+  $('shellaudio').addEventListener('click', () => setShellOption('audio', !shellConfig.audio));
 
   const el = { hp:$('hp'), hptext:$('hptext'), boss:$('boss'), bossname:$('bossname'),
                bossemoji:$('bossemoji'), level:$('level'), viewers:$('viewers'), roses:$('roses'),
@@ -566,6 +641,7 @@
     if (sock && sock.readyState === 1) sock.send(JSON.stringify({cmd: 'move', uci: uci}));
   });
   $('shellframe').addEventListener('load', () => {
+    sendShellConfig();
     if (pendingShell) $('shellframe').contentWindow.postMessage({type: 'shellstate', state: pendingShell}, '*');
   });
   connect();
