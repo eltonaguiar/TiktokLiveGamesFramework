@@ -169,6 +169,21 @@ Options: `--user`, `--game`, `--rounds`, `--mode`, `--demo`, `--seconds N`.
 
 ## 5. How each game works
 
+### Live demo archive (static page, works on GitHub Pages)
+
+Open the arcade page to watch every game's overlay demo in your browser with simulated viewers -
+no Python server or TikTok connection required:
+
+- Local: `http://localhost:8000/arcade.html`
+- GitHub Pages: `https://eltonaguiar.github.io/TiktokLiveGamesFramework/overlay/arcade.html`
+  (root `index.html` redirects there)
+- Single game demo: `http://localhost:8000/index.html?demo=<trivia|triviaplus|guessword|chess|shellgame|boss>`
+
+The demos are driven by `overlay/demo.js`, a browser mirror of the Python game state machines.
+Each game section on the arcade page also explains what differs when you host it for real on TikTok
+LIVE (Python bridge, TikTokLive events, OBS / LIVE Studio source).
+
+
 ### Trivia (`trivia`)
 - Overlay shows a math question (`a + b = ?`).
 - Viewers type the number in chat. Correct answer scores; wrong guesses appear in RECENT GUESSES.
@@ -277,6 +292,9 @@ the scoreboard / notation menu without restarting the bridge. Each item has a to
 | `bridge.py` | HTTP + WebSocket bridge that serves the overlay and switches games |
 | `overlay/index.html` | OBS browser-source overlay (HTML/CSS/JS, no build step) |
 | `overlay/shell_game.html` | 3D Three.js Shell Game view (standalone or embedded in the overlay) |
+| `overlay/arcade.html` | Static archive page with live demos for all 6 games + hosting notes |
+| `overlay/demo.js` | Browser-side demo simulator used by `?demo=<game>` |
+| `index.html` | GitHub Pages landing redirect to `overlay/arcade.html` |
 | `tests/test_shell_game.py` | Shell Game unit tests (`.venv/Scripts/python.exe tests/test_shell_game.py`) |
 | `requirements.txt` | Python dependencies |
 

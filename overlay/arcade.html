@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TikTok LIVE Overlay Arcade - All 6 Games</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0d1424;
+    --panel2: #111b30;
+    --line: #24324d;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --cyan: #22d3ee;
+    --pink: #f472b6;
+    --yellow: #fde047;
+    --green: #4ade80;
+    --red: #f87171;
+    --purple: #a78bfa;
+    --orange: #fbbf24;
+    --emerald: #34d399;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 78px; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 520px at 12% -8%, #172554 0%, transparent 62%),
+      radial-gradient(900px 480px at 92% 2%, #4a044e 0%, transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    line-height: 1.55;
+  }
+  a { color: var(--cyan); }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; }
+  code { background: #050913; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px;
+         font-size: 0.9em; color: #c7f9ff; overflow-wrap: anywhere; }
+  pre { background: #050913; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+        overflow-x: auto; font-size: 12.5px; color: #c7f9ff; line-height: 1.5; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(10px);
+    background: rgba(7, 11, 20, .84);
+    border-bottom: 1px solid var(--line);
+  }
+  .top-in { max-width: 1180px; margin: 0 auto; padding: 10px 18px; display: flex; gap: 14px;
+            align-items: center; flex-wrap: wrap; }
+  .brand { font-weight: 900; letter-spacing: .5px; font-size: 18px; white-space: nowrap; }
+  .brand span { color: var(--pink); }
+  nav.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav.chips a {
+    text-decoration: none; color: #cbd5e1; font-size: 12.5px; font-weight: 700;
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px;
+    background: #0b1222; white-space: nowrap;
+  }
+  nav.chips a:hover { border-color: var(--cyan); color: #fff; }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 22px 18px 70px; }
+  h1 { font-size: clamp(26px, 4.4vw, 46px); line-height: 1.1; margin: 10px 0 8px;
+       letter-spacing: -.5px; }
+  h1 em { color: var(--pink); font-style: normal; }
+  .lede { color: #cbd5e1; font-size: clamp(14px, 1.7vw, 18px); max-width: 900px; margin: 0 0 18px; }
+  .pillrow { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
+  .pill { font-size: 12px; font-weight: 800; letter-spacing: .5px; border-radius: 999px;
+          padding: 4px 11px; border: 1px solid var(--line); background: #0a1120; color: #cbd5e1; }
+  .pill.hot { color: #fecdd3; border-color: #f472b655; background: #4c051966; }
+  .pill.ok { color: #bbf7d0; border-color: #4ade8055; background: #052e1666; }
+
+  .box { border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(180deg, #0e172a, #0a1120);
+         padding: 16px 18px; margin: 16px 0 22px; }
+  .box h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: .4px; color: #fff; }
+  .box p { margin: 6px 0; color: #cbd5e1; font-size: 14.5px; }
+  .box ul { margin: 8px 0 0 18px; padding: 0; color: #cbd5e1; font-size: 14px; }
+  .box li { margin: 4px 0; }
+
+  .gamecard {
+    border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+    background: #0a1120; margin: 26px 0; scroll-margin-top: 78px;
+    box-shadow: 0 14px 50px #0006;
+  }
+  .ghead { padding: 16px 18px 8px; border-top: 4px solid var(--accent, var(--cyan)); }
+  .gtitlerow { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .gtitlerow h2 { margin: 0; font-size: clamp(21px, 2.6vw, 30px); letter-spacing: .2px; }
+  .gkey { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--accent);
+          border: 1px solid var(--line); background: #050913; border-radius: 999px; padding: 2px 9px; }
+  .gdesc { color: #cbd5e1; margin: 6px 0 10px; font-size: 14.5px; }
+  .gstats { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 2px; }
+  .gstats span { font-size: 11.5px; font-weight: 800; color: #e2e8f0; background: #0f1a30;
+                 border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; }
+  .gstats span.a { color: #0b1222; background: var(--accent); border-color: var(--accent); }
+
+  .demowrap { margin: 12px 18px 4px; }
+  .demoframe { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden;
+                border: 1px solid #ffffff22; background: #0b0e14; }
+  .demoframe iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  .democap { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+             flex-wrap: wrap; margin: 7px 2px 0; font-size: 12.5px; color: var(--muted); }
+  .democap .live { color: #fecaca; font-weight: 800; letter-spacing: .4px; }
+  .democap .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ef4444;
+                   margin-right: 5px; box-shadow: 0 0 8px #ef4444; animation: pulse 1.4s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .democap a { font-size: 12.5px; font-weight: 700; text-decoration: none; border: 1px solid var(--line);
+                border-radius: 999px; padding: 3px 10px; color: #c7f9ff; background: #050913; }
+  .democap a:hover { border-color: var(--accent); }
+
+  .gbody { padding: 12px 18px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .gbody { grid-template-columns: 1fr; } }
+  .col h3 { margin: 2px 0 7px; font-size: 13px; letter-spacing: 1.6px; text-transform: uppercase;
+             color: var(--accent); }
+  .col ul { margin: 0; padding-left: 18px; color: #cbd5e1; font-size: 13.6px; }
+  .col li { margin: 5px 0; }
+  .col p { margin: 6px 0; color: #cbd5e1; font-size: 13.6px; }
+  .col pre { margin: 8px 0; }
+  .kbd { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: #050913;
+         border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; color: #fde68a; }
+  .cmds { color: #e2e8f0; }
+
+  .footer { color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); margin-top: 30px;
+            padding-top: 14px; }
+  .footer a { color: #c7f9ff; }
+  .warn { border-left: 3px solid var(--yellow); padding-left: 10px; color: #fde68a; }
+  @media (max-width: 760px) {
+    .demowrap { margin: 10px 10px 4px; }
+    .ghead, .gbody { padding-left: 12px; padding-right: 12px; }
+    .demoframe { aspect-ratio: auto; height: 620px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">🎮 TikTok LIVE <span>Overlay Arcade</span></div>
+    <nav class="chips">
+      <a href="#setup">Host it yourself</a>
+      <a href="#trivia">Trivia</a>
+      <a href="#triviaplus">Trivia+</a>
+      <a href="#guessword">Guess Word</a>
+      <a href="#chess">Chess</a>
+      <a href="#shellgame">Shell Game</a>
+      <a href="#boss">Boss</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <h1>All 6 TikTok LIVE overlay games, <em>live demos archive</em></h1>
+  <p class="lede">
+    Every game in the framework is embedded below running its real overlay UI in demo mode with
+    simulated viewers. Nothing on this page connects to TikTok: each demo is driven by
+    <code>overlay/demo.js</code>, a browser mirror of the Python game state machines. Under each
+    demo you will find exactly what changes when you run it for real on your own LIVE.
+  </p>
+  <div class="pillrow">
+    <span class="pill ok">6 games: Trivia · Trivia+ · Guess Word · Chess · Shell Game · Boss</span>
+    <span class="pill">Static page - works on GitHub Pages</span>
+    <span class="pill hot">DEMO = simulated viewers</span>
+    <span class="pill">Read-only TikTok LIVE connection (no login)</span>
+  </div>
+
+  <section class="box" id="setup">
+    <h2>Host it yourself: what you need (applies to every game)</h2>
+    <p>
+      These demos run 100% in your browser with <code>overlay/demo.js</code>. To react to a real
+      TikTok LIVE you need the Python bridge from
+      <a href="https://github.com/eltonaguiar/TiktokLiveGamesFramework" target="_blank" rel="noopener">github.com/eltonaguiar/TiktokLiveGamesFramework</a>,
+      because the live event connection uses the Python <code>TikTokLive</code> library.
+    </p>
+    <pre>git clone https://github.com/eltonaguiar/TiktokLiveGamesFramework.git
+cd TiktokLiveGamesFramework
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements.txt   # Linux/mac: .venv/bin/pip install -r requirements.txt
+
+# Start the bridge against your account (pick any starting game)
+.venv/Scripts/python.exe bridge.py --user @your_username --game trivia
+
+# Open http://localhost:8000/ in OBS Browser Source (1920x1080, transparent)
+# or in TikTok LIVE Studio -> Link source.</pre>
+    <ul>
+      <li><b>TikTok account:</b> it must be <b>LIVE</b> when you run the bridge. No password, no API
+          key, no developer app: <code>TikTokLive</code> reads public LIVE events anonymously. The app
+          is <b>read-only</b> and never sends to the stream.</li>
+      <li><b>Start order:</b> run the bridge first, put <code>http://localhost:8000/</code> in your
+          overlay source, then go LIVE. While offline the bridge prints
+          <code>@your_username is not live - retrying in 60s</code> and reconnects automatically.</li>
+      <li><b>Where to put the overlay:</b> OBS Browser Source (URL
+          <code>http://localhost:8000/</code>, 1920x1080) or TikTok LIVE Studio “Link” source.
+          The page is transparent inside OBS and dark in a normal browser; add <code>?bg=dark</code>
+          for a dark preview, <code>?switcher=0</code> to hide the game menu.</li>
+      <li><b>Switch games without restarting:</b> the <code>🎮 Games ▾</code> menu in the overlay,
+          <code>http://localhost:8000/control?game=&lt;name&gt;</code>, or host chat
+          <code>!game &lt;name&gt;</code> (host only).</li>
+      <li><b>Local Python demo (no TikTok at all):</b>
+          <code>python bridge.py --demo --game &lt;name&gt; --demo-seconds 60</code> or terminal UI
+          <code>python game.py --game &lt;name&gt; --demo --seconds 5</code>.</li>
+      <li><b>What differs from the demos below:</b> the demos use <code>overlay/demo.js</code> in
+          the browser with a fixed set of simulated users, likes and gifts. Hosting uses
+          <code>bridge.py</code> + TikTokLive to receive real <code>CommentEvent</code>,
+          <code>LikeEvent</code> and <code>GiftEvent</code> for <code>--user</code>, runs the
+          Python classes in <code>game.py</code> / <code>games_extra.py</code>, and pushes the
+          resulting state to <code>http://localhost:8000/</code> over
+          <code>ws://localhost:8765</code>. The game rules, scoring, commands and overlay
+          rendering are the same.</li>
+    </ul>
+  </section>
+
+  <!-- ============================================================ TRIVIA -->
+  <article class="gamecard" id="trivia" style="--accent: var(--cyan)">
+    <div class="ghead">
+      <div class="gtitlerow"><h2>🧮 Trivia</h2><span class="gkey">--game trivia</span></div>
+      <p class="gdesc">Math questions (<code>a + b</code>) shown on screen; viewers type the answer in chat. Faster answers and likes sent before guessing earn more points.</p>
+      <div class="gstats"><span class="a">Chat answers</span><span>Likes = bonus</span><span>Gifts = TOP GIFTERS</span><span>Speed or Timed mode</span></div>
+    </div>
+    <div class="demowrap">
+      <div class="demoframe">
+        <iframe src="index.html?demo=trivia&switcher=0&bg=dark" title="Trivia demo" loading="lazy"></iframe>
+      </div>
+      <div class="democap">
+        <span><span class="dot"></span><span class="live">LIVE DEMO</span> - simulated viewers, running in your browser</span>
+        <span><a href="index.html?demo=trivia&bg=dark" target="_blank" rel="noopener">Open full-screen demo ↗</a></span>
+      </div>
+    </div>
+    <div class="gbody">
+      <div class="col">
+        <h3>What the demo shows</h3>
+        <ul>
+          <li>Random <code>a + b</code> with <code>a</code>, <code>b</code> in 1-20, round counter, 30-second clock, scoreboard, recent guesses, TOP GIFTERS and TOP LIKERS.</li>
+          <li>Wrong numeric guesses appear as ✘; the first correct guess ends the round in <b>speed</b> mode (the default) and flashes CORRECT!</li>
+          <li>Scoring: base 1 + like bonus (<b>+1 per 5 likes</b> in the round, cap +10) + speed bonus (up to +5, linear over the 30 s round).</li>
+          <li>The demo loops in matches of 8 rounds; a full match emits the MATCH OVER flash and resets the board.</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>From demo → hosted on TikTok LIVE</h3>
+        <pre>.venv/Scripts/python.exe bridge.py --user @your_username --game trivia --rounds 20 --mode speed</pre>
+        <ul>
+          <li><b>Real inputs:</b> comments that are numbers are the answers; likes in the round become <code>round_likes</code> for that viewer; gifts only add to TOP GIFTERS.</li>
+          <li><b>Chat commands:</b> <span class="kbd">!q</span>, <span class="kbd">!top</span>, <span class="kbd">!likes</span>, <span class="kbd">!scoreboard</span>; host only: <span class="kbd">!rounds N</span>, <span class="kbd">!mode speed|timed</span>.</li>
+          <li><b>Timed mode:</b> round runs the full 30 s and every viewer can score once; correct answers are masked as <code>•••</code> in the recent list so others cannot copy them.</li>
+          <li><b>Hosting difference:</b> uses <code>TriviaGame</code> in <code>games_extra.py</code>; the browser demo mirrors its snapshot (<code>question</code>, <code>time_left</code>, <code>scores</code>, <code>recent</code>, <code>likers</code>, <code>gifters</code>).</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- ============================================================ TRIVIA+ -->
+  <article class="gamecard" id="triviaplus" style="--accent: var(--purple)">
+    <div class="ghead">
+      <div class="gtitlerow"><h2>🔥 Trivia+</h2><span class="gkey">--game triviaplus</span></div>
+      <p class="gdesc">Trivia with streaks. A correct answer is worth more once a viewer has a streak, and every 3-answer milestone fires a streak toast.</p>
+      <div class="gstats"><span class="a">Chat answers</span><span>Likes = bonus</span><span>Streaks</span><span>Speed or Timed mode</span></div>
+    </div>
+    <div class="demowrap">
+      <div class="demoframe">
+        <iframe src="index.html?demo=triviaplus&switcher=0&bg=dark" title="Trivia+ demo" loading="lazy"></iframe>
+      </div>
+      <div class="democap">
+        <span><span class="dot"></span><span class="live">LIVE DEMO</span> - simulated viewers, running in your browser</span>
+        <span><a href="index.html?demo=triviaplus&bg=dark" target="_blank" rel="noopener">Open full-screen demo ↗</a></span>
+      </div>
+    </div>
+    <div class="gbody">
+      <div class="col">
+        <h3>What the demo shows</h3>
+        <ul>
+          <li>Same flow as Trivia, plus a per-viewer streak counter carried in the snapshot as <code>streaks</code>.</li>
+          <li>Base points = <code>1 + floor(streak / 3)</code>, so a viewer on a 3-5 streak earns 2 base points before bonuses.</li>
+          <li>At streak 3, 6, 9… the overlay toasts <code>🔥 user is on a N streak!</code>.</li>
+          <li>A wrong numeric guess resets that viewer's streak to 0.</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>From demo → hosted on TikTok LIVE</h3>
+        <pre>.venv/Scripts/python.exe bridge.py --user @your_username --game triviaplus --rounds 20 --mode speed</pre>
+        <ul>
+          <li><b>Real inputs:</b> identical to Trivia - chat numbers are guesses, likes add round bonus, gifts feed TOP GIFTERS.</li>
+          <li><b>Hosting difference:</b> uses <code>TriviaPlus</code> in <code>games_extra.py</code> (subclass of <code>TriviaGame</code>). Uses the same commands and snapshot fields plus <code>streaks</code>.</li>
+          <li>The demo runs 8 rounds per match; hosted defaults to 20 (<code>--rounds N</code> changes it).</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- ============================================================ GUESS WORD -->
+  <article class="gamecard" id="guessword" style="--accent: var(--pink)">
+    <div class="ghead">
+      <div class="gtitlerow"><h2>🔤 Guess Word</h2><span class="gkey">--game guessword</span></div>
+      <p class="gdesc">A hidden word is shown masked (<code>_ _ _ _ _</code>). Viewers type the word in chat; each gift reveals one hidden letter (3 hints per word).</p>
+      <div class="gstats"><span class="a">Chat word guesses</span><span>Gifts reveal letters</span><span>3 hints per word</span><span>No timer</span></div>
+    </div>
+    <div class="demowrap">
+      <div class="demoframe">
+        <iframe src="index.html?demo=guessword&switcher=0&bg=dark" title="Guess Word demo" loading="lazy"></iframe>
+      </div>
+      <div class="democap">
+        <span><span class="dot"></span><span class="live">LIVE DEMO</span> - simulated viewers, running in your browser</span>
+        <span><a href="index.html?demo=guessword&bg=dark" target="_blank" rel="noopener">Open full-screen demo ↗</a></span>
+      </div>
+    </div>
+    <div class="gbody">
+      <div class="col">
+        <h3>What the demo shows</h3>
+        <ul>
+          <li>20-word list shared with the Python game (<code>WORDS</code> in <code>games_extra.py</code>): apple, brain, candy, dragon, eagle, flash, glimmer, harvest, ivory, jewel, kiosk, lantern, melon, notch, orange, pearl, queen, raven, star, tiger.</li>
+          <li>Gifts reveal a random hidden letter and toast <code>💡 hint: letter X</code>; up to 3 letters per word.</li>
+          <li>Correct word flashes <code>CORRECT! ✔</code> with the word, adds 1 point, and moves to the next word; wrong alphabetic guesses appear as ✘ in RECENT GUESSES.</li>
+          <li>The demo loops in matches of 8 words.</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>From demo → hosted on TikTok LIVE</h3>
+        <pre>.venv/Scripts/python.exe bridge.py --user @your_username --game guessword --rounds 20</pre>
+        <ul>
+          <li><b>Real inputs:</b> any chat word equal to the secret scores; gifts reveal letters while <code>hints_left &gt; 0</code>; likes only feed TOP LIKERS.</li>
+          <li><b>Chat commands:</b> <span class="kbd">!word</span>, <span class="kbd">!hints</span>, <span class="kbd">!top</span>, <span class="kbd">!scoreboard</span>; host only: <span class="kbd">!hint</span>, <span class="kbd">!skip</span>, <span class="kbd">!rounds N</span>.</li>
+          <li><b>Hosting difference:</b> uses <code>GuessWord</code> in <code>games_extra.py</code>; snapshot carries <code>masked</code>, <code>word_len</code>, <code>hints_left</code>. There is no timer - a word ends when someone guesses it (or the host skips it).</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- ============================================================ CHESS -->
+  <article class="gamecard" id="chess" style="--accent: var(--orange)">
+    <div class="ghead">
+      <div class="gtitlerow"><h2>♞ Chess - Mate in 1</h2><span class="gkey">--game chess</span></div>
+      <p class="gdesc">A real chess puzzle where exactly one move checkmates. Viewers type the move in chat (SAN like <code>Qxf7#</code> or UCI like <code>d1f7</code>) or click two squares on the overlay.</p>
+      <div class="gstats"><span class="a">Chat moves</span><span>Click two squares</span><span>Gifts = piece hint</span><span>45 s per puzzle</span></div>
+    </div>
+    <div class="demowrap">
+      <div class="demoframe">
+        <iframe src="index.html?demo=chess&switcher=0&bg=dark" title="Chess demo" loading="lazy"></iframe>
+      </div>
+      <div class="democap">
+        <span><span class="dot"></span><span class="live">LIVE DEMO</span> - simulated viewers, running in your browser</span>
+        <span><a href="index.html?demo=chess&bg=dark" target="_blank" rel="noopener">Open full-screen demo ↗</a></span>
+      </div>
+    </div>
+    <div class="gbody">
+      <div class="col">
+        <h3>What the demo shows</h3>
+        <ul>
+          <li>Four generated mate-in-1 positions (same generator as the Python game: random legal playout, exactly one mating move).</li>
+          <li>Wrong SAN attempts draw a red arrow and show ✘; the solution draws a green arrow, reveals the checkmate position, flashes <code>CHECKMATE!</code> and holds for 8 seconds.</li>
+          <li>Likes add a speed bonus (up to +5 over the 45 s puzzle); a gift reveals the piece to move as a hint (2 hints per puzzle).</li>
+          <li>Scores stay hidden until checkmate is found (same as the hosted game's <code>show_scores</code> rule).</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>From demo → hosted on TikTok LIVE</h3>
+        <pre>.venv/Scripts/python.exe bridge.py --user @your_username --game chess --rounds 20</pre>
+        <ul>
+          <li><b>Real inputs:</b> chat moves are parsed against a live <code>python-chess</code> board; overlay click/tap sends <code>{"cmd":"move","uci":"e2e4"}</code> to the bridge. Requires <code>chess==2.1.0</code> (in <code>requirements.txt</code>).</li>
+          <li><b>Fresh puzzles:</b> hosted <code>ChessGame</code> generates a new random mate-in-1 every round; if generation fails it falls back to a fixed Fool's-mate-style position (<code>Qh4#</code>).</li>
+          <li><b>Chat commands:</b> <span class="kbd">!q</span>, <span class="kbd">!top</span>, <span class="kbd">!scoreboard</span>, <span class="kbd">!notation</span>; host only: <span class="kbd">!solution</span>, <span class="kbd">!skip</span>, <span class="kbd">!mode speed|timed</span>, <span class="kbd">!rounds N</span>.</li>
+          <li><b>Hosting difference:</b> uses <code>ChessGame</code> in <code>games_extra.py</code>; the demo board is display-only (click-to-move works only against the bridge).</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- ============================================================ SHELL GAME -->
+  <article class="gamecard" id="shellgame" style="--accent: var(--emerald)">
+    <div class="ghead">
+      <div class="gtitlerow"><h2>🥤 Shell Game</h2><span class="gkey">--game shellgame</span></div>
+      <p class="gdesc">3D cup shuffle. The prize cup is revealed, the cups shuffle, then viewers type <code>1</code>, <code>2</code> or <code>3</code> in chat to guess where the prize is. Rendered with Three.js 0.170.</p>
+      <div class="gstats"><span class="a">Chat 1 / 2 / 3</span><span>Gifts flash the prize</span><span>Likes = bonus</span><span>3D overlay</span></div>
+    </div>
+    <div class="demowrap">
+      <div class="demoframe">
+        <iframe src="index.html?demo=shellgame&switcher=0&bg=dark" title="Shell Game demo" loading="lazy"></iframe>
+      </div>
+      <div class="democap">
+        <span><span class="dot"></span><span class="live">LIVE DEMO</span> - simulated viewers, running in your browser</span>
+        <span><a href="index.html?demo=shellgame&bg=dark" target="_blank" rel="noopener">Open full-screen demo ↗</a></span>
+      </div>
+    </div>
+    <div class="gbody">
+      <div class="col">
+        <h3>What the demo shows</h3>
+        <ul>
+          <li>Round flow: <b>reveal</b> 2 s → <b>shuffle</b> 10 swaps × 0.45 s → <b>guessing</b> 10 s → <b>result</b> 4 s → next round.</li>
+          <li>Guesses accepted as <code>1</code>/<code>2</code>/<code>3</code>, <code>left</code>/<code>middle</code>/<code>right</code>, <code>a</code>/<code>b</code>/<code>c</code> or <code>cup 2</code>; one guess per viewer per round.</li>
+          <li>Scoring: 100 base + speed bonus (up to +20) + like bonus (+1 per 5 round likes, max +10). Gifts flash the prize gem for 1.6 s.</li>
+          <li>The 3D view is <code>overlay/shell_game.html</code>; in the demo the outer overlay sends it state by <code>postMessage</code>, exactly as the hosted overlay does.</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>From demo → hosted on TikTok LIVE</h3>
+        <pre>.venv/Scripts/python.exe bridge.py --user @your_username --game shellgame</pre>
+        <ul>
+          <li><b>Real inputs:</b> chat cup guesses; likes fill TOP LIKERS and the round like bonus; gifts flash the prize cup and add to TOP GIFTERS.</li>
+          <li><b>Chat commands:</b> <span class="kbd">!q</span>, <span class="kbd">!top</span>, <span class="kbd">!likes</span>, <span class="kbd">!scoreboard</span>; host only: <span class="kbd">!skip</span> (jump to reveal), <span class="kbd">!new</span>, <span class="kbd">!rounds N</span>.</li>
+          <li><b>Standalone 3D view:</b> <code>http://localhost:8000/shell_game.html?ws=8765</code> follows the bridge; <code>http://localhost:8000/shell_game.html?demo=1&amp;bg=dark</code> is a local 3D-only demo.</li>
+          <li><b>Hosting difference:</b> uses <code>ShellGame</code> in <code>games_extra.py</code> and <code>overlay/shell_game.html</code> (Three.js 0.170 loaded from CDN via importmap, procedural models only - no external images/models).</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <!-- ============================================================ BOSS -->
+  <article class="gamecard" id="boss" style="--accent: var(--red)">
+    <div class="ghead">
+      <div class="gtitlerow"><h2>👹 Gift Boss Battle</h2><span class="gkey">--game boss</span></div>
+      <p class="gdesc">A continuous boss fight: gifts deal damage, likes charge HYPE (and drop diamonds), chat <code>123</code> heals the boss, and 25 rose petals trigger a ROSE STORM.</p>
+      <div class="gstats"><span class="a">Gifts = damage</span><span>Likes = hype + diamonds</span><span>Chat 123 = heal</span><span>No rounds</span></div>
+    </div>
+    <div class="demowrap">
+      <div class="demoframe">
+        <iframe src="index.html?demo=boss&switcher=0&bg=dark" title="Gift Boss Battle demo" loading="lazy"></iframe>
+      </div>
+      <div class="democap">
+        <span><span class="dot"></span><span class="live">LIVE DEMO</span> - simulated viewers, running in your browser</span>
+        <span><a href="index.html?demo=boss&bg=dark" target="_blank" rel="noopener">Open full-screen demo ↗</a></span>
+      </div>
+    </div>
+    <div class="gbody">
+      <div class="col">
+        <h3>What the demo shows</h3>
+        <ul>
+          <li>Gifts hit the boss (damage = diamonds × repeat × level, ×2 during FEVER, ×(1 + power)); killing a boss raises the level, switches boss/emoji and multiplies max HP by 1.35.</li>
+          <li>Likes fill the HYPE bar; each viewer's first 30 likes drop a 💎 and add +2% power (cap +100%); when HYPE fills, FEVER gives ×2 damage for 30 s.</li>
+          <li>Every 25 rose petals fires <code>ROSE STORM!</code> for 200 × level bonus damage.</li>
+          <li>Chat <code>123</code> heals 5% of the boss's max HP (capped at max; full HP shows “already full HP”).</li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>From demo → hosted on TikTok LIVE</h3>
+        <pre>.venv/Scripts/python.exe bridge.py --user @your_username --game boss</pre>
+        <ul>
+          <li><b>Real inputs:</b> gift events deal damage (combo counted once at the end of the streak); like events add hype and power; chat <code>123</code> heals.</li>
+          <li><b>Chat commands:</b> <span class="kbd">!hp</span>, <span class="kbd">!top</span>, <span class="kbd">!fever</span>. <code>--rounds</code> and <code>--mode</code> do not apply to this continuous game.</li>
+          <li><b>Hosting difference:</b> uses <code>BridgeGame</code> / <code>Game</code> in <code>game.py</code>; the overlay shows only the boss view (no scoreboard or recent-guesses panels), matching the hosted snapshot fields <code>hp</code>, <code>max</code>, <code>level</code>, <code>hype</code>, <code>fever</code>, <code>roses</code>, <code>power</code>, <code>diamonds</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <section class="box">
+    <h2>Per-game snapshot / code map</h2>
+    <ul>
+      <li><b>Overlay UI (all games):</b> <code>overlay/index.html</code> - one page, hides/shows the Boss, Trivia, Chess or Shell blocks based on the snapshot's <code>game</code>; switcher, toasts, scoreboards, mobile layout.</li>
+      <li><b>Browser demo engine:</b> <code>overlay/demo.js</code> - <code>window.OverlayDemo.start(game, {onState, onEvent})</code>; used only when the overlay URL carries <code>?demo=&lt;game&gt;</code>.</li>
+      <li><b>Python games:</b> <code>games_extra.py</code> (<code>TriviaGame</code>, <code>TriviaPlus</code>, <code>GuessWord</code>, <code>ChessGame</code>, <code>ShellGame</code>), <code>game.py</code> (<code>Game</code> boss), <code>bridge.py</code> (<code>BridgeGame</code>, <code>Active</code> switcher, HTTP <code>:8000</code>, WebSocket <code>:8765</code>).</li>
+      <li><b>Tests:</b> <code>tests/test_shell_game.py</code>; full evaluation and source research: <code>docs/TIKTOK_LIVE_GAME_EVALUATION.md</code>.</li>
+    </ul>
+    <p class="warn">This page is an archive/demo. The real games never write to TikTok chat or send gifts - the bridge only listens to public LIVE events.</p>
+  </section>
+
+  <div class="footer">
+    Built for the TikTok LIVE overlay framework -
+    <a href="https://github.com/eltonaguiar/TiktokLiveGamesFramework" target="_blank" rel="noopener">eltonaguiar/TiktokLiveGamesFramework</a>.
+    Demos run locally in this page via <code>overlay/demo.js</code>; no server, no TikTok connection, no cookies.
+  </div>
+</main>
+
+</body>
+</html>

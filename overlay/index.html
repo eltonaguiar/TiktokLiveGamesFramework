@@ -239,6 +239,7 @@
   <div id="flash"></div>
   <div id="status">connecting...</div>
 </div>
+<script src="demo.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
@@ -256,6 +257,9 @@
   let sock = null;
   let chessSel = null;
   let pendingShell = null;
+  const demoParam = params.get('demo');
+  const demoMode = demoParam !== null && demoParam !== '0';
+  let currentDemoGame = (demoParam && demoParam !== '1') ? demoParam : 'trivia';
 
   const el = { hp:$('hp'), hptext:$('hptext'), boss:$('boss'), bossname:$('bossname'),
                bossemoji:$('bossemoji'), level:$('level'), viewers:$('viewers'), roses:$('roses'),
@@ -492,21 +496,37 @@
     setTimeout(() => d.remove(), 1700);
   }
 
+  function highlightGame(name) {
+    document.querySelectorAll('#switcher button[data-game]').forEach((b) => {
+      const on = b.dataset.game === name;
+      b.classList.toggle('on', on);
+      if (on) document.getElementById('switchbtn').textContent = '🎮 ' + b.textContent + ' ▾';
+    });
+  }
+
+  function handleMessage(msg) {
+    if (msg.type === 'state') {
+      highlightGame(msg.game);
+      renderState(msg);
+    } else onEvent(msg);
+  }
+
+  function startDemo(gameName) {
+    currentDemoGame = gameName || 'trivia';
+    $('note').textContent = 'DEMO - simulated viewers, no connection to TikTok';
+    highlightGame(currentDemoGame);
+    if (!window.OverlayDemo) { el.status.textContent = 'demo.js missing'; return; }
+    window.OverlayDemo.start(currentDemoGame, {
+      onState: (s) => { highlightGame(s.game); renderState(s); },
+      onEvent: onEvent
+    });
+  }
+
   function connect() {
+    if (demoMode) { startDemo(currentDemoGame); return; }
     const ws = new WebSocket(`ws://${location.hostname}:${WSPORT}`);
     sock = ws;
-    ws.onmessage = (m) => {
-      const msg = JSON.parse(m.data);
-      if (msg.type === 'state') {
-        document.querySelectorAll('#switcher button[data-game]').forEach((b) => {
-          const on = b.dataset.game === msg.game;
-          b.classList.toggle('on', on);
-          if (on) document.getElementById('switchbtn').textContent = '🎮 ' + b.textContent + ' ▾';
-        });
-        renderState(msg);
-      }
-      else onEvent(msg);
-    };
+    ws.onmessage = (m) => handleMessage(JSON.parse(m.data));
     ws.onopen = () => el.status.textContent = 'connected';
     ws.onclose = () => { el.status.textContent = 'game offline - retrying...'; setTimeout(connect, 2000); };
     ws.onerror = () => ws.close();
@@ -517,6 +537,7 @@
   document.querySelectorAll('#switcher button[data-game]').forEach((b) =>
     b.addEventListener('click', () => {
       document.getElementById('switcher').classList.remove('open');
+      if (demoMode) { startDemo(b.dataset.game); return; }
       if (sock && sock.readyState === 1) sock.send(JSON.stringify({cmd: 'switch', game: b.dataset.game}));
     }));
   document.querySelectorAll('#switcher button[data-cmd]').forEach((b) =>
